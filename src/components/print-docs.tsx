@@ -263,10 +263,12 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
             <td className={rowLabel}>LPO Value:</td>
             <td className="tabular-nums">{summary.lpoValue !== null ? money(summary.lpoValue, cur) : "—"}</td>
           </tr>
-          <tr>
-            <td className={rowLabel}></td><td></td>
-            <td className={rowLabel}>Due Date:</td><td>{invoice.dueDate || "—"}</td>
-          </tr>
+          {invoice.dueDate?.trim() && (
+            <tr>
+              <td className={rowLabel}></td><td></td>
+              <td className={rowLabel}>Due Date:</td><td>{invoice.dueDate}</td>
+            </tr>
+          )}
         </tbody>
       </table>
 
