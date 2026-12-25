@@ -8,6 +8,28 @@ type Props = {
   fileName: string;
 };
 
+function sanitizeOklch(root: HTMLElement) {
+  const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+  for (const el of nodes) {
+    const cs = getComputedStyle(el);
+    const props: Array<[keyof CSSStyleDeclaration, string]> = [
+      ["color", "#111827"],
+      ["backgroundColor", "transparent"],
+      ["borderTopColor", "transparent"],
+      ["borderRightColor", "transparent"],
+      ["borderBottomColor", "transparent"],
+      ["borderLeftColor", "transparent"],
+      ["outlineColor", "transparent"],
+    ];
+    for (const [prop, fallback] of props) {
+      const val = String(cs[prop] || "");
+      if (val.includes("oklch")) {
+        (el.style as unknown as Record<string, string>)[String(prop)] = fallback;
+      }
+    }
+  }
+}
+
 export function SaveToDriveButton({
   targetSelector = ".print-sheet",
   docType,
@@ -16,15 +38,22 @@ export function SaveToDriveButton({
   const [saving, setSaving] = useState(false);
 
   async function onClick() {
-    const el = document.querySelector(targetSelector) as HTMLElement | null;
-    if (!el) return;
+    const el = (document.querySelector(targetSelector) || document.body) as HTMLElement;
     setSaving(true);
     try {
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
         import("html2canvas"),
         import("jspdf"),
       ]);
-      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        onclone: (doc) => {
+          const target = (doc.querySelector(targetSelector) || doc.body) as HTMLElement;
+          sanitizeOklch(target);
+        },
+      });
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const w = pdf.internal.pageSize.getWidth();
       const h = (canvas.height * w) / canvas.width;
