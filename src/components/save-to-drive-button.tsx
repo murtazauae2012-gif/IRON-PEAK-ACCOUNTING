@@ -8,23 +8,24 @@ type Props = {
   fileName: string;
 };
 
-function sanitizeOklch(root: HTMLElement) {
+function stripOklchStyles(doc: Document, root: HTMLElement) {
+  doc.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => node.remove());
+
+  doc.documentElement.style.cssText = "background:#ffffff;color:#111827;";
+  doc.body.style.cssText = "background:#ffffff;color:#111827;margin:0;";
+
   const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const el of nodes) {
-    const cs = getComputedStyle(el);
-    const props: Array<[keyof CSSStyleDeclaration, string]> = [
-      ["color", "#111827"],
-      ["backgroundColor", "transparent"],
-      ["borderTopColor", "transparent"],
-      ["borderRightColor", "transparent"],
-      ["borderBottomColor", "transparent"],
-      ["borderLeftColor", "transparent"],
-      ["outlineColor", "transparent"],
-    ];
-    for (const [prop, fallback] of props) {
-      const val = String(cs[prop] || "");
-      if (val.includes("oklch")) {
-        (el.style as unknown as Record<string, string>)[String(prop)] = fallback;
+    const styleAttr = el.getAttribute("style") || "";
+    if (styleAttr.includes("oklch")) {
+      const cleaned = styleAttr
+        .split(";")
+        .filter((rule) => !rule.toLowerCase().includes("oklch"))
+        .join(";");
+      if (cleaned.trim()) {
+        el.setAttribute("style", cleaned);
+      } else {
+        el.removeAttribute("style");
       }
     }
   }
@@ -51,7 +52,7 @@ export function SaveToDriveButton({
         backgroundColor: "#ffffff",
         onclone: (doc) => {
           const target = (doc.querySelector(targetSelector) || doc.body) as HTMLElement;
-          sanitizeOklch(target);
+          stripOklchStyles(doc, target);
         },
       });
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
