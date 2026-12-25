@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+﻿import { useEffect, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Printer, X } from "lucide-react";
 import { DocumentItemsTable } from "@/components/document-items-table";
+import { SaveToDriveButton } from "@/components/save-to-drive-button";
 import {
   useStore, money, invoiceTotal,
   quoteSubtotal, quoteTotal,
@@ -155,15 +156,15 @@ export function PrintDeliveryNote({ note }: { note: DeliveryNote }) {
             <td className={rowLabel}>D/N Date:</td><td>{note.date}</td>
           </tr>
           <tr>
-            <td className={rowLabel}>TRN No:</td><td className="font-mono">{note.trnNo || client?.trnNo || "—"}</td>
-            <td className={rowLabel}>PO / LPO No:</td><td className="font-mono">{note.poNo || "—"}</td>
+            <td className={rowLabel}>TRN No:</td><td className="font-mono">{note.trnNo || client?.trnNo || "â€”"}</td>
+            <td className={rowLabel}>PO / LPO No:</td><td className="font-mono">{note.poNo || "â€”"}</td>
           </tr>
           <tr>
             <td className={rowLabel}>Project Name:</td><td>{note.projectName}</td>
-            <td className={rowLabel}>PO Date:</td><td>{note.poDate || "—"}</td>
+            <td className={rowLabel}>PO Date:</td><td>{note.poDate || "â€”"}</td>
           </tr>
           <tr>
-            <td className={rowLabel}>Project Location:</td><td>{note.projectLocation || "—"}</td>
+            <td className={rowLabel}>Project Location:</td><td>{note.projectLocation || "â€”"}</td>
             <td className={rowLabel}>{invoice ? "Invoice No:" : ""}</td>
             <td className={invoice ? "font-mono" : "tabular-nums"}>{invoice ? invoice.no : ""}</td>
           </tr>
@@ -214,7 +215,7 @@ export function PrintPurchaseOrder({ order }: { order: PurchaseOrder }) {
         <tr><td className={rowLabel}>Client Name:</td><td>{client?.name}</td><td className={rowLabel}>PO / LPO No:</td><td>{order.poNo}</td></tr>
         <tr><td className={rowLabel}>Contact Person:</td><td>{client?.contact}</td><td className={rowLabel}>PO Date:</td><td>{order.date}</td></tr>
         <tr><td className={rowLabel}>Project Name:</td><td>{order.projectName}</td><td className={rowLabel}>PO Value:</td><td>{money(order.value, settings.currency)}</td></tr>
-        <tr><td className={rowLabel}>Project Location:</td><td>{order.projectLocation || "—"}</td><td className={rowLabel}>TRN No:</td><td>{client?.trnNo || "—"}</td></tr>
+        <tr><td className={rowLabel}>Project Location:</td><td>{order.projectLocation || "â€”"}</td><td className={rowLabel}>TRN No:</td><td>{client?.trnNo || "â€”"}</td></tr>
       </tbody></table>
       <DocumentItemsTable items={order.items} kind="purchaseOrder" taxRate={0} />
       {order.notes && <div className="mt-4 whitespace-pre-wrap">{order.notes}</div>}
@@ -234,7 +235,7 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
       ? money(summary.lpoRemainingAfterThis, cur)
       : summary.hasParentLpo
         ? money(0, cur)
-        : "—";
+        : "â€”";
   return (
     <Sheet typography>
       <CompanyHeader subtitle="TAX INVOICE" />
@@ -255,13 +256,13 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
           </tr>
           <tr>
             <td className={rowLabel}>TRN No:</td>
-            <td className="font-mono">{invoice.trnNo ?? client?.trnNo ?? "—"}</td>
-            <td className={rowLabel}>LPO Number:</td><td className="font-mono">{invoice.lpoNo || "—"}</td>
+            <td className="font-mono">{invoice.trnNo ?? client?.trnNo ?? "â€”"}</td>
+            <td className={rowLabel}>LPO Number:</td><td className="font-mono">{invoice.lpoNo || "â€”"}</td>
           </tr>
           <tr>
             <td className={rowLabel}>Project Name:</td><td>{invoice.projectName}</td>
             <td className={rowLabel}>LPO Value:</td>
-            <td className="tabular-nums">{summary.lpoValue !== null ? money(summary.lpoValue, cur) : "—"}</td>
+            <td className="tabular-nums">{summary.lpoValue !== null ? money(summary.lpoValue, cur) : "â€”"}</td>
           </tr>
           {invoice.dueDate?.trim() && (
             <tr>
@@ -294,7 +295,7 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
         <div className="font-bold" style={{ color: "#0f766e" }}>
           LPO Balance Remaining: <span className="tabular-nums text-black">{lpoBalanceValue}</span>
         </div>
-        {summary.usingOriginalItems && summary.sourceRef !== "—" && (
+        {summary.usingOriginalItems && summary.sourceRef !== "â€”" && (
           <div className="text-[11px] italic" style={{ color: "#475569" }}>
             Original items per {summary.sourceRef}
           </div>
@@ -346,7 +347,7 @@ export function PrintQuotation({ quotation }: { quotation: Quotation }) {
           </tr>
           <tr>
             <td className={rowLabel}>TRN No:</td>
-            <td className="font-mono">{quotation.trnNo ?? client?.trnNo ?? "—"}</td>
+            <td className="font-mono">{quotation.trnNo ?? client?.trnNo ?? "â€”"}</td>
             <td className={rowLabel}>Valid Until:</td><td>{quotation.validUntil}</td>
           </tr>
           <tr>
@@ -442,7 +443,7 @@ export function PrintVoucher({ invoice, payment }: { invoice: Invoice; payment: 
             <td className={rowLabel}>The Sum Of:</td>
             <td className="italic">{numToWords(payment.amount, settings.currency)}</td>
             <td className={rowLabel}>LPO / PO Ref:</td>
-            <td className="font-mono">{invoice.lpoNo || "—"}</td>
+            <td className="font-mono">{invoice.lpoNo || "â€”"}</td>
           </tr>
           <tr>
             <td className={rowLabel}>Invoice Ref:</td>
@@ -568,11 +569,11 @@ export function PrintStatement({ client }: { client: Client }) {
               <td className={cellBody}>{r.date}</td>
               <td className={cellBody}>{r.project}</td>
               <td className={cellBody + " font-mono text-[11px]"}>{r.invoiceRef}</td>
-              <td className={cellBody + " font-mono text-[11px]"}>{r.lpoNo || "—"}</td>
-              <td className={cellBody + " text-right tabular-nums"}>{r.lpoAmount ? money(r.lpoAmount, settings.currency) : "—"}</td>
-              <td className={cellBody + " text-right tabular-nums"}>{r.billed ? money(r.billed, settings.currency) : "—"}</td>
+              <td className={cellBody + " font-mono text-[11px]"}>{r.lpoNo || "â€”"}</td>
+              <td className={cellBody + " text-right tabular-nums"}>{r.lpoAmount ? money(r.lpoAmount, settings.currency) : "â€”"}</td>
+              <td className={cellBody + " text-right tabular-nums"}>{r.billed ? money(r.billed, settings.currency) : "â€”"}</td>
               <td className={cellBody + " text-right tabular-nums"} style={{ color: r.paid ? "#0f766e" : undefined }}>
-                {r.paid ? money(r.paid, settings.currency) : "—"}
+                {r.paid ? money(r.paid, settings.currency) : "â€”"}
               </td>
               <td className={cellBody + " text-right tabular-nums font-semibold"}>{money(r.balance, settings.currency)}</td>
             </tr>
@@ -647,8 +648,8 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
                 />
                 <span className="hidden sm:inline">
                   {hasLetterheadImage
-                    ? "Your uploaded letterhead is placed behind the document — the digital header is hidden."
-                    : "Space for your paper's printed logo — the company header is hidden."}
+                    ? "Your uploaded letterhead is placed behind the document â€” the digital header is hidden."
+                    : "Space for your paper's printed logo â€” the company header is hidden."}
                 </span>
               </label>
             )}
@@ -705,7 +706,8 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Close</Button>
-            <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / Save PDF</Button>
+            <SaveToDriveButton docType="quotation" fileName="document.pdf" />
+          <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / Save PDF</Button>
           </DialogFooter>
         </div>
       </DialogContent>
