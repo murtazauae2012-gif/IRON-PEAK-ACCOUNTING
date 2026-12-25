@@ -94,8 +94,16 @@ function ImageUploader({
 }
 
 function SettingsPage() {
-  const { settings, updateSettings } = useStore();
+  const { settings, updateSettings, hydrated } = useStore();
   const [f, setF] = useState(settings);
+  const syncedRef = useRef(false);
+
+  useEffect(() => {
+    if (hydrated && !syncedRef.current) {
+      syncedRef.current = true;
+      setF(settings);
+    }
+  }, [hydrated, settings]);
 
   useEffect(() => {
     setF((prev) => ({ ...prev, documentLayout: settings.documentLayout }));

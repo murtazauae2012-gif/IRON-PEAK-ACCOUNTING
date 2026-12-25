@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { PAGE_MARGIN_LOCK_KEY, parseLockedPageMargins, type LockedPageMargins } from "@/lib/locked-page-margins";
 import {
   DOCUMENT_LAYOUT_STORAGE_KEY,
@@ -6,6 +7,15 @@ import {
   parseDocumentLayout,
   type DocumentLayoutSettings,
 } from "@/lib/typography-layout";
+import {
+  MEDIA_KEY_LETTERHEAD,
+  MEDIA_KEY_LOGO,
+  loadPersistedState,
+  saveMediaAsset,
+  savePersistedSnapshot,
+  type PersistedSnapshot,
+} from "@/lib/persistence";
+import { isRemoteSyncConfigured, pullRemoteSnapshot, pushRemoteSnapshot, uploadRemoteAsset } from "@/lib/remote-sync";
 import { invoicePaymentStatus, type InstallmentMode, type InvoicePaymentStatus } from "@/lib/lpo-workflow";
 
 export { invoicePaymentStatus, type InstallmentMode, type InvoicePaymentStatus };
@@ -376,6 +386,7 @@ const seedPurchaseOrders: PurchaseOrder[] = [
 
 // ------- context -------
 interface Store {
+  hydrated: boolean;
   clients: Client[];
   products: Product[];
   invoices: Invoice[];
@@ -418,11 +429,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [deliveryNotes, setDeliveryNotes] = useState<DeliveryNote[]>([]);
   const [marginLockLoaded, setMarginLockLoaded] = useState(false);
   const [documentLayoutLoaded, setDocumentLayoutLoaded] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const lastSavedLogoRef = useRef<string>("");
+  const lastSavedLetterheadRef = useRef<string>("");
+  const lastSaveErrorRef = useRef<string>("");
 
   useEffect(() => {
+    let active = true;
+    let lockedPageMargins: LockedPageMargins | null = null;
+    let documentLayout = defaultDocumentLayout();
     try {
-      const lockedPageMargins = parseLockedPageMargins(localStorage.getItem(PAGE_MARGIN_LOCK_KEY));
-      const documentLayout = parseDocumentLayout(localStorage.getItem(DOCUMENT_LAYOUT_STORAGE_KEY));
+      lockedPageMargins = parseLockedPageMargins(localStorage.getItem(PAGE_MARGIN_LOCK_KEY));
+      documentLayout = parseDocumentLayout(localStorage.getItem(DOCUMENT_LAYOUT_STORAGE_KEY));
       setSettings((prev) => ({
         ...prev,
         documentLayout,
@@ -431,7 +449,141 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch { /* Browser storage may be unavailable; retain original defaults. */ }
     setMarginLockLoaded(true);
     setDocumentLayoutLoaded(true);
+
+    (async () => {
+      try {
+        const local = await loadPersistedState();
+        let snapshot = local.snapshot;
+        if (isRemoteSyncConfigured()) {
+          try {
+            const remote = await pullRemoteSnapshot();
+            if (remote && (!snapshot || remote.updatedAt > snapshot.updatedAt)) {
+              snapshot = remote;
+            }
+          } catch (err) {
+            console.warn("Remote sync pull failed:", err);
+          }
+        }
+        if (!active) return;
+
+        if (snapshot) {
+          if (Array.isArray(snapshot.clients)) setClients(snapshot.clients);
+          if (Array.isArray(snapshot.products)) setProducts(snapshot.products);
+          if (Array.isArray(snapshot.invoices)) setInvoices(snapshot.invoices);
+          if (Array.isArray(snapshot.quotations)) setQuotations(snapshot.quotations);
+          if (Array.isArray(snapshot.expenses)) setExpenses(snapshot.expenses);
+          if (Array.isArray(snapshot.purchaseOrders)) setPurchaseOrders(snapshot.purchaseOrders);
+          if (Array.isArray(snapshot.deliveryNotes)) setDeliveryNotes(snapshot.deliveryNotes);
+        }
+
+        const loadedLogo = local.logo ?? "";
+        const loadedLetterhead = local.letterhead ?? "";
+        lastSavedLogoRef.current = loadedLogo;
+        lastSavedLetterheadRef.current = loadedLetterhead;
+
+        setSettings((prev) => ({
+          ...prev,
+          ...(snapshot?.settings ?? {}),
+          logo: loadedLogo,
+          letterhead: loadedLetterhead,
+          documentLayout,
+          ...(lockedPageMargins
+            ? {
+                lockedPageMargins,
+                pageMarginLeft: lockedPageMargins.left,
+                pageMarginRight: lockedPageMargins.right,
+              }
+            : {}),
+        }));
+      } catch (err) {
+        if (active) {
+          const message = err instanceof Error ? err.message : "Could not load saved data.";
+          toast.error(`Failed to restore saved data: ${message}`);
+        }
+      } finally {
+        if (active) setHydrated(true);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const { logo: _logo, letterhead: _letterhead, documentLayout: _layout, lockedPageMargins: _locked, ...persistedSettings } = settings;
+    const snapshot: PersistedSnapshot = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      clients,
+      products,
+      invoices,
+      quotations,
+      expenses,
+      purchaseOrders,
+      deliveryNotes,
+      settings: persistedSettings,
+    };
+
+    const timer = window.setTimeout(() => {
+      void savePersistedSnapshot(snapshot).then((result) => {
+        if (!result.ok) {
+          const msg = result.error ?? "Unable to save changes locally.";
+          if (lastSaveErrorRef.current !== msg) {
+            lastSaveErrorRef.current = msg;
+            toast.error(`Save failed: ${msg}`);
+          }
+          return;
+        }
+        lastSaveErrorRef.current = "";
+        if (isRemoteSyncConfigured()) {
+          void pushRemoteSnapshot(snapshot).catch((err) => {
+            const msg = err instanceof Error ? err.message : "Cloud sync failed.";
+            toast.error(`Cloud sync failed: ${msg}`);
+          });
+        }
+      });
+    }, 150);
+
+    return () => window.clearTimeout(timer);
+  }, [hydrated, clients, products, invoices, quotations, expenses, purchaseOrders, deliveryNotes, settings]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (settings.logo === lastSavedLogoRef.current) return;
+    const nextLogo = settings.logo;
+    lastSavedLogoRef.current = nextLogo;
+    void saveMediaAsset(MEDIA_KEY_LOGO, nextLogo).then((result) => {
+      if (!result.ok) {
+        toast.error(`Could not save company logo: ${result.error ?? "Storage error"}`);
+        return;
+      }
+      if (isRemoteSyncConfigured()) {
+        void uploadRemoteAsset("logo", nextLogo).catch((err) => {
+          toast.error(`Logo cloud sync failed: ${err instanceof Error ? err.message : "Upload error"}`);
+        });
+      }
+    });
+  }, [hydrated, settings.logo]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (settings.letterhead === lastSavedLetterheadRef.current) return;
+    const nextLetterhead = settings.letterhead;
+    lastSavedLetterheadRef.current = nextLetterhead;
+    void saveMediaAsset(MEDIA_KEY_LETTERHEAD, nextLetterhead).then((result) => {
+      if (!result.ok) {
+        toast.error(`Could not save letterhead image: ${result.error ?? "Storage error"}`);
+        return;
+      }
+      if (isRemoteSyncConfigured()) {
+        void uploadRemoteAsset("letterhead", nextLetterhead).catch((err) => {
+          toast.error(`Letterhead cloud sync failed: ${err instanceof Error ? err.message : "Upload error"}`);
+        });
+      }
+    });
+  }, [hydrated, settings.letterhead]);
 
   useEffect(() => {
     if (!documentLayoutLoaded) return;
@@ -449,7 +601,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [marginLockLoaded, settings.lockedPageMargins]);
 
   const value: Store = {
-    clients, products, invoices, quotations, expenses, settings, purchaseOrders, deliveryNotes,
+    hydrated, clients, products, invoices, quotations, expenses, settings, purchaseOrders, deliveryNotes,
     savePurchaseOrder: (p, id) => {
       if (id) {
         const updated: PurchaseOrder = { ...p, id };
