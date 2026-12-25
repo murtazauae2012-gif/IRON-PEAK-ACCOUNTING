@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useStore } from "@/lib/store";
+import { compressImageFile } from "@/lib/image-compression";
 import { toast } from "sonner";
 import { ImagePlus, Trash2, Upload } from "lucide-react";
 import { TypographyLayoutSettings } from "@/components/typography-layout-settings";
@@ -28,20 +29,6 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
-const MAX_IMAGE_MB = 5;
-
-/** Reads an image file into a data URL so it can be stored with the settings. */
-function readImageFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) return reject(new Error("Please choose an image file (PNG or JPG)."));
-    if (file.size > MAX_IMAGE_MB * 1024 * 1024) return reject(new Error(`Image must be smaller than ${MAX_IMAGE_MB} MB.`));
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Could not read the selected file."));
-    reader.readAsDataURL(file);
-  });
-}
-
 function ImageUploader({
   id, value, onChange, emptyLabel, hint, previewClassName, aspect,
 }: {
@@ -60,8 +47,12 @@ function ImageUploader({
     e.target.value = "";
     if (!file) return;
     try {
-      onChange(await readImageFile(file));
-      toast.success("Image loaded — click Save Changes to keep it");
+      const compressed =
+        aspect === "square"
+          ? await compressImageFile(file, { maxWidth: 600, maxHeight: 600, quality: 0.9, preserveAlpha: true })
+          : await compressImageFile(file, { maxWidth: 1654, maxHeight: 2339, quality: 0.85, preserveAlpha: false });
+      onChange(compressed);
+      toast.success("Image compressed & loaded — click Save Changes to keep it");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
     }
