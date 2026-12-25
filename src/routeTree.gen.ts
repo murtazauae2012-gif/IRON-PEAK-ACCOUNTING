@@ -14,9 +14,9 @@ import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DeliveryNotesRouteImport } from './routes/delivery-notes'
 import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as InvoicesRouteImport } from './routes/invoices'
+import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ProfitRouteImport } from './routes/profit'
-import { Route as PurchaseOrdersRouteImport } from './routes/purchase-orders'
 import { Route as QuotationsRouteImport } from './routes/quotations'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -47,6 +47,11 @@ const InvoicesRoute = InvoicesRouteImport.update({
   path: '/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrdersRoute = OrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductsRoute = ProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -55,11 +60,6 @@ const ProductsRoute = ProductsRouteImport.update({
 const ProfitRoute = ProfitRouteImport.update({
   id: '/profit',
   path: '/profit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PurchaseOrdersRoute = PurchaseOrdersRouteImport.update({
-  id: '/purchase-orders',
-  path: '/purchase-orders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuotationsRoute = QuotationsRouteImport.update({
@@ -89,9 +89,9 @@ export interface FileRoutesByFullPath {
   '/delivery-notes': typeof DeliveryNotesRoute
   '/expenses': typeof ExpensesRoute
   '/invoices': typeof InvoicesRoute
+  '/orders': typeof OrdersRoute
   '/products': typeof ProductsRoute
   '/profit': typeof ProfitRoute
-  '/purchase-orders': typeof PurchaseOrdersRoute
   '/quotations': typeof QuotationsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
@@ -103,9 +103,9 @@ export interface FileRoutesByTo {
   '/delivery-notes': typeof DeliveryNotesRoute
   '/expenses': typeof ExpensesRoute
   '/invoices': typeof InvoicesRoute
+  '/orders': typeof OrdersRoute
   '/products': typeof ProductsRoute
   '/profit': typeof ProfitRoute
-  '/purchase-orders': typeof PurchaseOrdersRoute
   '/quotations': typeof QuotationsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
@@ -118,9 +118,9 @@ export interface FileRoutesById {
   '/delivery-notes': typeof DeliveryNotesRoute
   '/expenses': typeof ExpensesRoute
   '/invoices': typeof InvoicesRoute
+  '/orders': typeof OrdersRoute
   '/products': typeof ProductsRoute
   '/profit': typeof ProfitRoute
-  '/purchase-orders': typeof PurchaseOrdersRoute
   '/quotations': typeof QuotationsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
@@ -134,9 +134,9 @@ export interface FileRouteTypes {
     | '/delivery-notes'
     | '/expenses'
     | '/invoices'
+    | '/orders'
     | '/products'
     | '/profit'
-    | '/purchase-orders'
     | '/quotations'
     | '/reports'
     | '/settings'
@@ -148,9 +148,9 @@ export interface FileRouteTypes {
     | '/delivery-notes'
     | '/expenses'
     | '/invoices'
+    | '/orders'
     | '/products'
     | '/profit'
-    | '/purchase-orders'
     | '/quotations'
     | '/reports'
     | '/settings'
@@ -162,9 +162,9 @@ export interface FileRouteTypes {
     | '/delivery-notes'
     | '/expenses'
     | '/invoices'
+    | '/orders'
     | '/products'
     | '/profit'
-    | '/purchase-orders'
     | '/quotations'
     | '/reports'
     | '/settings'
@@ -177,9 +177,9 @@ export interface RootRouteChildren {
   DeliveryNotesRoute: typeof DeliveryNotesRoute
   ExpensesRoute: typeof ExpensesRoute
   InvoicesRoute: typeof InvoicesRoute
+  OrdersRoute: typeof OrdersRoute
   ProductsRoute: typeof ProductsRoute
   ProfitRoute: typeof ProfitRoute
-  PurchaseOrdersRoute: typeof PurchaseOrdersRoute
   QuotationsRoute: typeof QuotationsRoute
   ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
@@ -223,6 +223,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orders': {
+      id: '/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/products': {
       id: '/products'
       path: '/products'
@@ -235,13 +242,6 @@ declare module '@tanstack/react-router' {
       path: '/profit'
       fullPath: '/profit'
       preLoaderRoute: typeof ProfitRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/purchase-orders': {
-      id: '/purchase-orders'
-      path: '/purchase-orders'
-      fullPath: '/purchase-orders'
-      preLoaderRoute: typeof PurchaseOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quotations': {
@@ -281,9 +281,9 @@ const rootRouteChildren: RootRouteChildren = {
   DeliveryNotesRoute: DeliveryNotesRoute,
   ExpensesRoute: ExpensesRoute,
   InvoicesRoute: InvoicesRoute,
+  OrdersRoute: OrdersRoute,
   ProductsRoute: ProductsRoute,
   ProfitRoute: ProfitRoute,
-  PurchaseOrdersRoute: PurchaseOrdersRoute,
   QuotationsRoute: QuotationsRoute,
   ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,

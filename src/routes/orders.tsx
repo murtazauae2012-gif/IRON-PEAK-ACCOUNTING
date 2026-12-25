@@ -17,7 +17,7 @@ import { InstallmentInvoiceDialog } from "@/components/installment-invoice-dialo
 import { toast } from "sonner";
 import { ItemsEditor } from "@/components/delivery-items-editor";
 
-export const Route = createFileRoute("/purchase-orders")({
+export const Route = createFileRoute("/orders")({
   head: () => ({
     meta: [
       { title: "Purchase Orders | IRON PEAK" },
