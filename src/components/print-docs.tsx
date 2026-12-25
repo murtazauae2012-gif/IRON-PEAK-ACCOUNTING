@@ -83,8 +83,15 @@ const cellBody = "px-2 py-1.5 text-[13px] border";
 const headBg = { background: "#0f766e" };
 const totalBg = { background: "#e6f4f2" };
 
-const numberOnly = (value: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0);
+const numberOnly = (value: number) => {
+  const num = Number(value) || 0;
+  const rounded = Math.round(num * 100) / 100;
+  const decimals = rounded % 1 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(rounded);
+};
 
 /** Line-item amounts are printed as plain numbers (no "AED" prefix). */
 const aed = numberOnly;

@@ -207,6 +207,16 @@
 }
 
 /* Typography & Layout settings affect only item-based business documents. */
+.document-items-table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+.document-items-table.document-items-table-autofit {
+  table-layout: auto;
+  width: 100%;
+  border-collapse: collapse;
+}
 .typography-document .document-items-table {
   font-size: var(--document-font-size, 14px);
 }
@@ -321,8 +331,19 @@
   }
 
   .print-sheet .document-items-table {
+    table-layout: fixed !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
     break-inside: auto !important;
     page-break-inside: auto !important;
+  }
+
+  .print-sheet .document-items-table.document-items-table-autofit {
+    table-layout: auto !important;
+  }
+
+  .print-sheet .document-items-table thead {
+    display: table-header-group;
   }
 
   .print-sheet table,

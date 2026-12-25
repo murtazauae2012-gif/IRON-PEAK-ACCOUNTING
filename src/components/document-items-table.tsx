@@ -13,8 +13,21 @@ const totalBg = { background: "#e6f4f2" };
 const cellHead = "document-cell-head px-2 py-2 font-bold uppercase tracking-wide text-white";
 const cellBody = "document-cell-body px-2 py-1.5 border";
 
-const numberOnly = (value: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0);
+const numberOnly = (value: number) => {
+  const num = Number(value) || 0;
+  const rounded = Math.round(num * 100) / 100;
+  const decimals = rounded % 1 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(rounded);
+};
+
+const fixedTwo = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0);
 
 interface PrintableItem {
   description: string;
@@ -35,7 +48,7 @@ export interface DocumentTotals {
 function useAmountColumns(unitPrices: number[], totals: number[], enabled: boolean, fontSize: number) {
   const ref = useRef<HTMLTableElement>(null);
   const [widths, setWidths] = useState<{ unitPrice: number; totalAmount: number } | null>(null);
-  const figures = JSON.stringify([unitPrices.map(numberOnly), totals.map(numberOnly)]);
+  const figures = JSON.stringify([unitPrices.map(numberOnly), totals.map((val, idx) => (idx === totals.length - 1 ? fixedTwo(val) : numberOnly(val)))]);
   useEffect(() => {
     if (!enabled) return;
     const table = ref.current;
@@ -56,7 +69,12 @@ function useAmountColumns(unitPrices: number[], totals: number[], enabled: boole
     };
     const [prices, amounts] = JSON.parse(figures) as [string[], string[]];
     const padding = parseFloat(bodyStyle.paddingLeft) + parseFloat(bodyStyle.paddingRight) + 4;
-    setWidths(amountColumnWidths(prices, amounts, measure, padding));
+    const measured = amountColumnWidths(prices, amounts, measure, padding);
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    setWidths({
+      unitPrice: clamp(measured.unitPrice, 78, 88),
+      totalAmount: clamp(measured.totalAmount, 96, 110),
+    });
   }, [enabled, figures, fontSize]);
   return { ref, widths: enabled ? widths : null };
 }
@@ -71,9 +89,13 @@ function isCentered(column: DocumentColumn) {
 
 function columnWidth(column: DocumentColumn, kind: DocumentTableKind, widths: { unitPrice: number; totalAmount: number } | null) {
   const quantityDocument = kind === "deliveryNote" || kind === "purchaseOrder";
-  if (column.id === "itemNo") return quantityDocument ? "6%" : "5%";
-  if (column.id === "description") return widths ? undefined : quantityDocument ? "70%" : "63%";
-  if (column.id === "quantity") return quantityDocument ? "12%" : "8%";
+  if (!quantityDocument) {
+    if (column.id === "description") return "100%";
+    return undefined;
+  }
+  if (column.id === "itemNo") return "6%";
+  if (column.id === "description") return undefined;
+  if (column.id === "quantity") return "12%";
   if (column.id === "unitPrice") return widths ? `${widths.unitPrice}px` : "11%";
   if (column.id === "totalAmount") return widths ? `${widths.totalAmount}px` : "13%";
   if (column.id === "vatPercent") return "9%";
@@ -97,6 +119,7 @@ function InlineTotalRow({
   words,
   bold = false,
   shaded = false,
+  alwaysDecimals = false,
 }: {
   columns: DocumentColumn[];
   label: string;
@@ -104,34 +127,42 @@ function InlineTotalRow({
   words?: string;
   bold?: boolean;
   shaded?: boolean;
+  alwaysDecimals?: boolean;
 }) {
   const totalIndex = columns.findIndex((column) => column.id === "totalAmount");
-  const labelIndex = totalIndex - 1;
+  const labelSpan = totalIndex > 2 ? 2 : 1;
+  const labelStart = totalIndex - labelSpan;
   const cells = [];
-  if (words) {
-    const descriptionIndex = columns.findIndex((column) => column.id === "description" && columns.indexOf(column) < labelIndex);
-    const wordsIndex = descriptionIndex >= 0 ? descriptionIndex : 0;
-    for (let index = 0; index < wordsIndex; index += 1) {
-      cells.push(<td key={`before-${index}`} className="border-0" />);
-    }
-    const span = Math.max(1, labelIndex - wordsIndex);
+  if (words && labelStart > 0) {
     cells.push(
-      <td key="words" colSpan={span} className="px-2 py-1.5 text-[0.8em] font-semibold italic text-left whitespace-normal break-words border-0">
+      <td
+        key="words"
+        colSpan={labelStart}
+        className="px-2 py-1.5 text-[0.8em] font-semibold italic text-left whitespace-normal break-words border-0 align-middle"
+      >
         {words}
       </td>,
     );
-    for (let index = wordsIndex + span; index < labelIndex; index += 1) {
-      cells.push(<td key={`middle-${index}`} className="border-0" />);
-    }
-  } else {
-    for (let index = 0; index < labelIndex; index += 1) cells.push(<td key={`blank-${index}`} className="border-0" />);
+  } else if (labelStart > 0) {
+    cells.push(<td key="blank" colSpan={labelStart} className="border-0" />);
   }
   cells.push(
-    <td key="label" className={`${cellBody} text-right whitespace-nowrap px-3${bold ? " font-bold uppercase" : " font-semibold"}`}>
+    <td
+      key="label"
+      colSpan={labelSpan}
+      className={`${cellBody} text-right whitespace-nowrap px-2 align-middle${bold ? " font-bold uppercase" : " font-semibold"}`}
+    >
       {label}
     </td>,
   );
-  cells.push(<td key="value" className={`${cellBody} text-right tabular-nums whitespace-nowrap${bold ? " font-bold" : ""}`}>{numberOnly(value)}</td>);
+  cells.push(
+    <td
+      key="value"
+      className={`${cellBody} text-right tabular-nums whitespace-nowrap px-2 align-middle${bold ? " font-bold" : ""}`}
+    >
+      {alwaysDecimals ? fixedTwo(value) : numberOnly(value)}
+    </td>,
+  );
   for (let index = totalIndex + 1; index < columns.length; index += 1) cells.push(<td key={`after-${index}`} className="border-0" />);
   return <tr style={shaded ? totalBg : undefined} className={shaded ? "avoid-break" : undefined}>{cells}</tr>;
 }
@@ -203,7 +234,7 @@ function InvoiceSummaryTable({
             Grand Total:
           </td>
           <td className={`${cellBody} text-right tabular-nums font-bold whitespace-nowrap`}>
-            {numberOnly(totals.total)}
+            {fixedTwo(totals.total)}
           </td>
           {trailingColumns.map((column) => (
             <td key={column.id} className="border-0" />
@@ -214,12 +245,50 @@ function InvoiceSummaryTable({
   );
 }
 
+function SeparateTotalsSummary({ totals, taxRate }: { totals: DocumentTotals; taxRate: number }) {
+  return (
+    <div className="-mt-px flex items-end justify-between gap-4 avoid-break">
+      <div className="px-2 py-1.5 text-[0.8em] font-semibold italic text-left whitespace-normal break-words flex-1 min-w-0">
+        {totals.totalInWords}
+      </div>
+      <table className="border-collapse shrink-0" style={{ width: "auto" }}>
+        <tbody>
+          <tr>
+            <td className={`${cellBody} text-right font-semibold whitespace-nowrap px-3`}>
+              {totals.subtotalLabel ?? "Subtotal:"}
+            </td>
+            <td className={`${cellBody} text-right tabular-nums whitespace-nowrap px-2`}>
+              {numberOnly(totals.subtotal)}
+            </td>
+          </tr>
+          <tr>
+            <td className={`${cellBody} text-right font-semibold whitespace-nowrap px-3`}>
+              {`VAT (${taxRate}%):`}
+            </td>
+            <td className={`${cellBody} text-right tabular-nums whitespace-nowrap px-2`}>
+              {numberOnly(totals.vat)}
+            </td>
+          </tr>
+          <tr style={totalBg}>
+            <td className={`${cellBody} text-right font-bold uppercase whitespace-nowrap px-3`}>
+              Grand Total:
+            </td>
+            <td className={`${cellBody} text-right tabular-nums font-bold whitespace-nowrap px-2`}>
+              {fixedTwo(totals.total)}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function StandaloneTotals({ totals, taxRate }: { totals: DocumentTotals; taxRate: number }) {
   return (
     <div className="document-copy ml-auto mt-4 w-full max-w-80 space-y-1 avoid-break">
       <div className="flex justify-between gap-4"><span>{totals.subtotalLabel ?? "Subtotal:"}</span><span className="tabular-nums">{numberOnly(totals.subtotal)}</span></div>
       <div className="flex justify-between gap-4"><span>VAT ({taxRate}%):</span><span className="tabular-nums">{numberOnly(totals.vat)}</span></div>
-      <div className="flex justify-between gap-4 border-t pt-1 font-bold"><span>Grand Total:</span><span className="tabular-nums">{numberOnly(totals.total)}</span></div>
+      <div className="flex justify-between gap-4 border-t pt-1 font-bold"><span>Grand Total:</span><span className="tabular-nums">{fixedTwo(totals.total)}</span></div>
       <div className="text-[0.85em] italic">{totals.totalInWords}</div>
     </div>
   );
@@ -259,12 +328,10 @@ export function DocumentItemsTable({
     !quantityDocument && (settings.autoAmountWidth ?? true),
     layout.fontSize,
   );
+  const isAutoFitTable = !quantityDocument;
   const totalIndex = columns.findIndex((column) => column.id === "totalAmount");
   const inlineTotals = !!totals && totalIndex > 0 && (!totals.totalInWords || totalIndex > 1);
-  const useLockedInvoiceSummary = kind === "invoice" && inlineTotals;
-  const totalColumn = totalIndex >= 0 ? columns[totalIndex] : undefined;
-  const summaryAmountWidth = totalColumn ? (columnWidth(totalColumn, kind, widths) ?? "13%") : "13%";
-  const trailingColumns = totalIndex >= 0 ? columns.slice(totalIndex + 1) : [];
+  const useSeparateSummary = (kind === "invoice" || kind === "quotation") && inlineTotals;
 
   return (
     <>
@@ -273,15 +340,42 @@ export function DocumentItemsTable({
         const lastPage = pageIndex === pages.length - 1;
         return (
           <div key={pageIndex} className={pageIndex > 0 ? "document-table-continuation" : undefined}>
-            <table ref={pageIndex === 0 ? ref : undefined} className={`document-items-table w-full border-collapse${widths ? " table-fixed" : ""}`}>
+            <table
+              ref={pageIndex === 0 ? ref : undefined}
+              className={`document-items-table w-full border-collapse${isAutoFitTable ? " document-items-table-autofit table-auto" : " table-fixed"}`}
+            >
               <colgroup>
-                {columns.map((column) => <col key={column.id} style={{ width: columnWidth(column, kind, widths) }} />)}
+                {columns.map((column) => (
+                  <col
+                    key={column.id}
+                    style={
+                      isAutoFitTable
+                        ? column.id === "description"
+                          ? { width: "100%" }
+                          : undefined
+                        : { width: columnWidth(column, kind, widths) }
+                    }
+                  />
+                ))}
                 {quantityDocument && <col style={{ width: "12%" }} />}
               </colgroup>
               <thead>
                 <tr style={headBg}>
                   {columns.map((column) => (
-                    <th key={column.id} className={`${cellHead}${isRightAligned(column) ? " text-right" : isCentered(column) ? " text-center" : " text-left"}`}>{column.label}</th>
+                    <th
+                      key={column.id}
+                      className={`${cellHead}${
+                        isAutoFitTable && column.id === "description"
+                          ? " w-full text-left"
+                          : isRightAligned(column)
+                            ? " text-right whitespace-nowrap tabular-nums"
+                            : isCentered(column)
+                              ? " text-center whitespace-nowrap"
+                              : " text-left"
+                      }`}
+                    >
+                      {column.id === "unitPrice" ? "U.PRICE" : column.label}
+                    </th>
                   ))}
                   {quantityDocument && <th className={`${cellHead} text-center`}>Unit</th>}
                 </tr>
@@ -294,7 +388,18 @@ export function DocumentItemsTable({
                         hideItemPrices &&
                         (column.id === "unitPrice" || column.id === "totalAmount" || column.id === "vatPercent");
                       return (
-                        <td key={column.id} className={`${cellBody}${isRightAligned(column) ? " text-right tabular-nums" : isCentered(column) ? " text-center tabular-nums" : " text-left whitespace-normal break-words"}`}>
+                        <td
+                          key={column.id}
+                          className={`${cellBody}${
+                            isAutoFitTable && column.id === "description"
+                              ? " w-full text-left whitespace-normal break-words"
+                              : isRightAligned(column)
+                                ? " text-right tabular-nums whitespace-nowrap"
+                                : isCentered(column)
+                                  ? " text-center tabular-nums whitespace-nowrap"
+                                  : " text-left whitespace-normal break-words"
+                          }`}
+                        >
                           {blankPriceCol
                             ? ""
                             : column.id === "itemNo"
@@ -329,22 +434,17 @@ export function DocumentItemsTable({
                     {quantityDocument && <td className={`${cellBody} text-center`} />}
                   </tr>
                 )}
-                {lastPage && inlineTotals && !useLockedInvoiceSummary && totals && (
+                {lastPage && inlineTotals && !useSeparateSummary && totals && (
                   <>
                     <InlineTotalRow columns={columns} label={totals.subtotalLabel ?? "Subtotal:"} value={totals.subtotal} />
                     <InlineTotalRow columns={columns} label={`VAT (${taxRate}%):`} value={totals.vat} />
-                    <InlineTotalRow columns={columns} label="Grand Total:" value={totals.total} words={totals.totalInWords} bold shaded />
+                    <InlineTotalRow columns={columns} label="Grand Total:" value={totals.total} words={totals.totalInWords} bold shaded alwaysDecimals />
                   </>
                 )}
               </tbody>
             </table>
-            {lastPage && useLockedInvoiceSummary && totals && (
-              <InvoiceSummaryTable
-                totals={totals}
-                taxRate={taxRate}
-                amountWidth={summaryAmountWidth}
-                trailingColumns={trailingColumns}
-              />
+            {lastPage && useSeparateSummary && totals && (
+              <SeparateTotalsSummary totals={totals} taxRate={taxRate} />
             )}
           </div>
         );
