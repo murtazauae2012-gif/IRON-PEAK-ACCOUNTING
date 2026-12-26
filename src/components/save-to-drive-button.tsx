@@ -29,7 +29,7 @@ function sanitizeClonedStyles(doc: Document, root: HTMLElement) {
 
   root.style.position = "relative";
   root.style.overflow = "visible";
-  root.style.minHeight = "0";
+  root.style.minHeight = "0";`r`n      root.style.paddingTop = "42mm";
   root.style.background = "#ffffff";
   root.style.color = "#111827";
 
