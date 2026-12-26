@@ -19,17 +19,35 @@ function getTargetElement(selector: string): HTMLElement {
 }
 
 function sanitizeClonedStyles(doc: Document, root: HTMLElement) {
-  // Remove external stylesheets that can contain Tailwind v4 oklch()/color-mix() rules html2canvas cannot parse
   doc.querySelectorAll('link[rel="stylesheet"]').forEach((el) => el.remove());
 
-  // Strip unsupported color functions inside inline <style> tags
   doc.querySelectorAll("style").forEach((styleEl) => {
     if (styleEl.textContent && UNSUPPORTED_COLOR_RE.test(styleEl.textContent)) {
       styleEl.textContent = styleEl.textContent.replace(UNSUPPORTED_COLOR_RE, "#111827");
     }
   });
 
-  // Keep letterhead background and sheet layout intact while removing unsupported inline colors
+  root.style.position = "relative";
+  root.style.overflow = "hidden";
+  root.style.minHeight = "0";
+  root.style.background = "#ffffff";
+
+  const letterheadBg = root.querySelector<HTMLElement>(".letterhead-bg");
+  if (letterheadBg) {
+    letterheadBg.style.position = "absolute";
+    letterheadBg.style.top = "0";
+    letterheadBg.style.left = "0";
+    letterheadBg.style.width = "100%";
+    letterheadBg.style.height = "100%";
+    letterheadBg.style.objectFit = "fill";
+    letterheadBg.style.zIndex = "0";
+    letterheadBg.style.pointerEvents = "none";
+
+    root.querySelectorAll<HTMLElement>(".digital-header").forEach((hdr) => {
+      hdr.style.display = "none";
+    });
+  }
+
   const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const el of nodes) {
     const inlineStyle = el.getAttribute("style");
@@ -86,18 +104,22 @@ export function SaveToDriveButton({
       const imgW = pageW;
       const imgH = (canvas.height * imgW) / canvas.width;
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.82);
-      let heightLeft = imgH;
-      let y = 0;
+      const imgData = canvas.toDataURL("image/jpeg", 0.85);
 
-      pdf.addImage(imgData, "JPEG", 0, y, imgW, imgH, undefined, "FAST");
-      heightLeft -= pageH;
-
-      while (heightLeft > 2) {
-        y = heightLeft - imgH;
-        pdf.addPage();
+      if (imgH <= pageH + 4) {
+        pdf.addImage(imgData, "JPEG", 0, 0, imgW, Math.min(imgH, pageH), undefined, "FAST");
+      } else {
+        let heightLeft = imgH;
+        let y = 0;
         pdf.addImage(imgData, "JPEG", 0, y, imgW, imgH, undefined, "FAST");
         heightLeft -= pageH;
+
+        while (heightLeft > 4) {
+          y = heightLeft - imgH;
+          pdf.addPage();
+          pdf.addImage(imgData, "JPEG", 0, y, imgW, imgH, undefined, "FAST");
+          heightLeft -= pageH;
+        }
       }
 
       const base64Pdf = pdf.output("datauristring").split(",")[1] || "";
