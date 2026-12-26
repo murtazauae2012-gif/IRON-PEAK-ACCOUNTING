@@ -33,7 +33,7 @@ export function SaveToDriveButton({
   fileName,
 }: Props) {
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<"idle" | "saved" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "sent" | "error">("idle");
 
   async function onClick() {
     const el = (document.querySelector(targetSelector) || document.body) as HTMLElement;
@@ -59,14 +59,10 @@ export function SaveToDriveButton({
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, w, h);
 
       const base64Pdf = pdf.output("datauristring").split(",")[1] || "";
-      try {
-        await uploadPdfToDrive({ docType, fileName, base64Pdf });
-        setStatus("saved");
-      } catch {
-        // Backup: agar browser CORS se fetch block kare to PDF download kar dein taake kaam na ruke
-        pdf.save(fileName);
-        setStatus("failed");
-      }
+      await uploadPdfToDrive({ docType, fileName, base64Pdf });
+      setStatus("sent");
+    } catch {
+      setStatus("error");
     } finally {
       setSaving(false);
     }
@@ -74,10 +70,10 @@ export function SaveToDriveButton({
 
   const label = saving
     ? "Saving..."
-    : status === "saved"
-      ? "Saved to Drive"
-      : status === "failed"
-        ? "PDF Downloaded"
+    : status === "sent"
+      ? "Sent to Drive"
+      : status === "error"
+        ? "Retry Drive"
         : "Save to Drive";
 
   return (
