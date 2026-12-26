@@ -1,5 +1,8 @@
-﻿export type UploadPdfParams = {
-docType: "quotation" | "invoice";
+﻿export type DocType = "quotation" | "invoice";
+
+export type UploadPdfParams = {
+docType: DocType;
+folderId?: string;
 fileName: string;
 base64Pdf: string;
 };
@@ -7,13 +10,14 @@ base64Pdf: string;
 const DRIVE_PROXY_URL =
 "https://script.google.com/macros/s/AKfycbyFwywVw0b3W3xDoaz59fKpG2fXRkJZbLVcM-Gqi3b0Yt2hWtu_63eZxOARcMtus_74Qw/exec";
 
-const FOLDER_IDS = {
+export const DRIVE_FOLDERS: Record<DocType, string> = {
 quotation: "1B_YmhB51GfewkTmQz6h0P1qCLS2GZh4k",
 invoice: "187frHohWaIA4plcvOVceHHDAlNLcJfF4",
-} as const;
+};
 
 export async function uploadPdfToDrive({
 docType,
+folderId,
 fileName,
 base64Pdf,
 }: UploadPdfParams): Promise<void> {
@@ -21,26 +25,21 @@ if (!base64Pdf) {
 throw new Error("Empty PDF payload");
 }
 
-const normalizedType: "quotation" | "invoice" =
-docType === "invoice" ? "invoice" : "quotation";
-const folderId = FOLDER_IDS[normalizedType];
-const safeName = fileName.toLowerCase().endsWith(".pdf")
-? fileName
-: `${fileName || normalizedType}.pdf`;
+const normalizedType: DocType = docType === "invoice" ? "invoice" : "quotation";
+const resolvedFolderId = folderId || DRIVE_FOLDERS[normalizedType];
 
-const payload = JSON.stringify({
-docType: normalizedType,
-folderId,
-fileName: safeName,
-mimeType: "application/pdf",
-base64Pdf,
-});
-
-await fetch(DRIVE_PROXY_URL, {
+const response = await fetch(DRIVE_PROXY_URL, {
 method: "POST",
-mode: "no-cors",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
-body: payload,
+body: JSON.stringify({
+  docType: normalizedType,
+  folderId: resolvedFolderId,
+  fileName,
+  base64Pdf,
+}),
 });
-}
 
+if (!response.ok) {
+throw new Error(`Drive upload failed (${response.status})`);
+}
+}
