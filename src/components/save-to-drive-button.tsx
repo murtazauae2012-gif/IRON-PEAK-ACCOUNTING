@@ -28,9 +28,10 @@ function sanitizeClonedStyles(doc: Document, root: HTMLElement) {
   });
 
   root.style.position = "relative";
-  root.style.overflow = "hidden";
+  root.style.overflow = "visible";
   root.style.minHeight = "0";
   root.style.background = "#ffffff";
+  root.style.color = "#111827";
 
   const letterheadBg = root.querySelector<HTMLElement>(".letterhead-bg");
   if (letterheadBg) {
@@ -47,6 +48,13 @@ function sanitizeClonedStyles(doc: Document, root: HTMLElement) {
       hdr.style.display = "none";
     });
   }
+
+  Array.from(root.children).forEach((child) => {
+    if (child instanceof HTMLElement && !child.classList.contains("letterhead-bg")) {
+      child.style.position = "relative";
+      child.style.zIndex = "1";
+    }
+  });
 
   const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const el of nodes) {
@@ -103,7 +111,6 @@ export function SaveToDriveButton({
       const pageH = pdf.internal.pageSize.getHeight();
       const imgW = pageW;
       const imgH = (canvas.height * imgW) / canvas.width;
-
       const imgData = canvas.toDataURL("image/jpeg", 0.85);
 
       if (imgH <= pageH + 4) {
