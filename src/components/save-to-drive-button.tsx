@@ -20,24 +20,20 @@ function findBestTarget(targetSelector: string): HTMLElement {
   return (document.querySelector('[role="dialog"]') as HTMLElement) || document.body;
 }
 
-function stripOklchStyles(doc: Document, root: HTMLElement) {
-  doc.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => node.remove());
-  doc.documentElement.style.cssText = "background:#ffffff;color:#111827;";
-  doc.body.style.cssText = "background:#ffffff;color:#111827;margin:0;";
+function sanitizeOklchOnly(doc: Document, root: HTMLElement) {
+  // Replace oklch(...) inside <style> tags instead of deleting stylesheets
+  doc.querySelectorAll("style").forEach((styleTag) => {
+    if (styleTag.textContent && styleTag.textContent.includes("oklch")) {
+      styleTag.textContent = styleTag.textContent.replace(/oklch\([^)]*\)/gi, "#111827");
+    }
+  });
 
+  // Replace oklch(...) inside inline styles only
   const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const el of nodes) {
-    el.style.overflow = "visible";
-    el.style.maxHeight = "none";
-    el.style.height = "auto";
     const styleAttr = el.getAttribute("style") || "";
-    if (styleAttr.includes("oklch")) {
-      const cleaned = styleAttr
-        .split(";")
-        .filter((rule) => !rule.toLowerCase().includes("oklch"))
-        .join(";");
-      if (cleaned.trim()) el.setAttribute("style", cleaned);
-      else el.removeAttribute("style");
+    if (styleAttr.toLowerCase().includes("oklch")) {
+      el.setAttribute("style", styleAttr.replace(/oklch\([^)]*\)/gi, "#111827"));
     }
   }
 }
@@ -61,9 +57,10 @@ export function SaveToDriveButton({
       ]);
 
       const canvas = await html2canvas(el, {
-        scale: 1.5,
+        scale: 2,
         useCORS: true,
         backgroundColor: "#ffffff",
+        logging: false,
         windowWidth: el.scrollWidth,
         windowHeight: el.scrollHeight,
         onclone: (doc) => {
@@ -71,7 +68,7 @@ export function SaveToDriveButton({
             (doc.querySelector(targetSelector) as HTMLElement) ||
             (doc.querySelector('[role="dialog"]') as HTMLElement) ||
             doc.body;
-          stripOklchStyles(doc, target);
+          sanitizeOklchOnly(doc, target);
         },
       });
 
@@ -81,14 +78,14 @@ export function SaveToDriveButton({
       const imgWidth = pageWidth;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
+      const imgData = canvas.toDataURL("image/jpeg", 0.92);
       let heightLeft = imgHeight;
       let position = 0;
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.9);
       pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
       heightLeft -= pageHeight;
 
-      while (heightLeft > 1) {
+      while (heightLeft > 2) {
         position = heightLeft - imgHeight;
         pdf.addPage();
         pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
