@@ -21,14 +21,12 @@ function findBestTarget(targetSelector: string): HTMLElement {
 }
 
 function sanitizeOklchOnly(doc: Document, root: HTMLElement) {
-  // Replace oklch(...) inside <style> tags instead of deleting stylesheets
   doc.querySelectorAll("style").forEach((styleTag) => {
     if (styleTag.textContent && styleTag.textContent.includes("oklch")) {
       styleTag.textContent = styleTag.textContent.replace(/oklch\([^)]*\)/gi, "#111827");
     }
   });
 
-  // Replace oklch(...) inside inline styles only
   const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const el of nodes) {
     const styleAttr = el.getAttribute("style") || "";
@@ -57,7 +55,7 @@ export function SaveToDriveButton({
       ]);
 
       const canvas = await html2canvas(el, {
-        scale: 2,
+        scale: 1.25,
         useCORS: true,
         backgroundColor: "#ffffff",
         logging: false,
@@ -72,23 +70,25 @@ export function SaveToDriveButton({
         },
       });
 
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const imgWidth = pageWidth;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.92);
+      const imgData = canvas.toDataURL("image/jpeg", 0.78);
       let heightLeft = imgHeight;
       let position = 0;
+      let pages = 0;
 
-      pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
+      pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight, undefined, "FAST");
       heightLeft -= pageHeight;
 
-      while (heightLeft > 2) {
+      while (heightLeft > 2 && pages < 8) {
+        pages += 1;
         position = heightLeft - imgHeight;
         pdf.addPage();
-        pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
+        pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight, undefined, "FAST");
         heightLeft -= pageHeight;
       }
 
