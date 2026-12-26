@@ -8,32 +8,33 @@ type Props = {
   fileName: string;
 };
 
-function findBestTarget(targetSelector: string): HTMLElement {
-  const matches = Array.from(document.querySelectorAll<HTMLElement>(targetSelector));
-  if (matches.length > 0) {
-    const visible = matches.filter((el) => el.offsetHeight > 200 && el.offsetWidth > 200);
-    if (visible.length > 0) {
-      return visible.sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
-    }
-    return matches[0];
-  }
+const UNSUPPORTED_COLOR_RE = /(?:oklch|oklab|lab|lch|color-mix|color)\([^)]*\)/gi;
+
+function getTargetElement(selector: string): HTMLElement {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(selector));
+  const visible = all.filter((el) => el.offsetParent !== null && el.offsetHeight > 100);
+  if (visible.length > 0) return visible[visible.length - 1];
+  if (all.length > 0) return all[all.length - 1];
   return (document.querySelector('[role="dialog"]') as HTMLElement) || document.body;
 }
 
-const UNSUPPORTED_FN = /(?:oklch|oklab|lab|lch|color-mix|color)\([^)]*\)/gi;
+function sanitizeClonedStyles(doc: Document, root: HTMLElement) {
+  // Remove external stylesheets that can contain Tailwind v4 oklch()/color-mix() rules html2canvas cannot parse
+  doc.querySelectorAll('link[rel="stylesheet"]').forEach((el) => el.remove());
 
-function sanitizeColorFunctions(doc: Document, root: HTMLElement) {
-  doc.querySelectorAll("style").forEach((styleTag) => {
-    if (styleTag.textContent && UNSUPPORTED_FN.test(styleTag.textContent)) {
-      styleTag.textContent = styleTag.textContent.replace(UNSUPPORTED_FN, "#111827");
+  // Strip unsupported color functions inside inline <style> tags
+  doc.querySelectorAll("style").forEach((styleEl) => {
+    if (styleEl.textContent && UNSUPPORTED_COLOR_RE.test(styleEl.textContent)) {
+      styleEl.textContent = styleEl.textContent.replace(UNSUPPORTED_COLOR_RE, "#111827");
     }
   });
 
-  const all = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
-  for (const el of all) {
-    const styleAttr = el.getAttribute("style");
-    if (styleAttr && UNSUPPORTED_FN.test(styleAttr)) {
-      el.setAttribute("style", styleAttr.replace(UNSUPPORTED_FN, "#111827"));
+  // Keep letterhead background and sheet layout intact while removing unsupported inline colors
+  const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+  for (const el of nodes) {
+    const inlineStyle = el.getAttribute("style");
+    if (inlineStyle && UNSUPPORTED_COLOR_RE.test(inlineStyle)) {
+      el.setAttribute("style", inlineStyle.replace(UNSUPPORTED_COLOR_RE, "#111827"));
     }
   }
 }
@@ -48,55 +49,55 @@ export function SaveToDriveButton({
   const [errMsg, setErrMsg] = useState("");
 
   async function onClick() {
-    const el = findBestTarget(targetSelector);
+    const target = getTargetElement(targetSelector);
     setSaving(true);
     setStatus("idle");
     setErrMsg("");
+
     try {
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
         import("html2canvas"),
         import("jspdf"),
       ]);
 
-      const canvas = await html2canvas(el, {
+      const canvas = await html2canvas(target, {
         scale: 1.25,
         useCORS: true,
         allowTaint: true,
         backgroundColor: "#ffffff",
         logging: false,
-        ignoreElements: (node) =>
-          node instanceof HTMLElement && node.tagName === "LINK" && node.rel === "stylesheet",
-        windowWidth: Math.max(el.scrollWidth, 794),
-        windowHeight: el.scrollHeight,
-        onclone: (doc) => {
-          const target =
-            (doc.querySelector(targetSelector) as HTMLElement) ||
-            (doc.querySelector('[role="dialog"]') as HTMLElement) ||
-            doc.body;
-          sanitizeColorFunctions(doc, target);
+        ignoreElements: (el) => el.classList?.contains("no-print"),
+        onclone: (clonedDoc) => {
+          const clonedTarget =
+            (clonedDoc.querySelector(targetSelector) as HTMLElement) || clonedDoc.body;
+          sanitizeClonedStyles(clonedDoc, clonedTarget);
         },
       });
 
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const imgWidth = pageWidth;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+        compress: true,
+      });
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.78);
-      let heightLeft = imgHeight;
-      let position = 0;
-      let pages = 0;
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
 
-      pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight, undefined, "FAST");
-      heightLeft -= pageHeight;
+      const imgData = canvas.toDataURL("image/jpeg", 0.82);
+      let heightLeft = imgH;
+      let y = 0;
 
-      while (heightLeft > 2 && pages < 8) {
-        pages += 1;
-        position = heightLeft - imgHeight;
+      pdf.addImage(imgData, "JPEG", 0, y, imgW, imgH, undefined, "FAST");
+      heightLeft -= pageH;
+
+      while (heightLeft > 2) {
+        y = heightLeft - imgH;
         pdf.addPage();
-        pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight, undefined, "FAST");
-        heightLeft -= pageHeight;
+        pdf.addImage(imgData, "JPEG", 0, y, imgW, imgH, undefined, "FAST");
+        heightLeft -= pageH;
       }
 
       const base64Pdf = pdf.output("datauristring").split(",")[1] || "";
@@ -104,7 +105,7 @@ export function SaveToDriveButton({
       setStatus("sent");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setErrMsg(msg.slice(0, 70));
+      setErrMsg(msg.slice(0, 80));
       setStatus("error");
     } finally {
       setSaving(false);
