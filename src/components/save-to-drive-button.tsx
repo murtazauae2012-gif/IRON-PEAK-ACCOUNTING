@@ -29,14 +29,14 @@ explicitType === "invoice" ||
 (!explicitType && /\b(TAX INVOICE|INVOICE NO|INV[-_ ]?\d+|20\d{6}-INV\d+)\b/i.test(text));
 const docType: "quotation" | "invoice" = isInvoice ? "invoice" : "quotation";
 
-const match = text.match(/\b(?:INV[-_ ]?\d+|QTN[-_ ]?\d+|20\d{6}-INV\d+)\b/i);
+const match = text.match(/\b(?:INV[-_ ]?\d+|QTN[-_ ]?\d+|20\d{6}-INV\d+|20\d{6}-QT\d+)\b/i);
 const autoName = match ? `${match[0].replace(/\s+/g, "-")}.pdf` : `${docType}.pdf`;
 const fileName = explicitName && explicitName !== "document.pdf" ? explicitName : autoName;
 
 return { docType, fileName };
 }
 
-function prepareClone(doc: Document, root: HTMLElement) {
+function applyPrintParityStyles(doc: Document, root: HTMLElement) {
 doc.querySelectorAll('link[rel="stylesheet"]').forEach((el) => el.remove());
 
 doc.querySelectorAll("style").forEach((styleEl) => {
@@ -45,13 +45,15 @@ if (styleEl.textContent && UNSUPPORTED_COLOR_RE.test(styleEl.textContent)) {
 }
 });
 
+// Match A4 print-sheet frame without dialog clipping
 root.style.position = "relative";
-root.style.overflow = "hidden";
-root.style.minHeight = "0";
+root.style.overflow = "visible";
+root.style.width = "210mm";
+root.style.minHeight = "297mm";
+root.style.margin = "0 auto";
 root.style.background = "#ffffff";
 root.style.color = "#111827";
 root.style.boxSizing = "border-box";
-root.style.margin = "0";
 
 const letterheadBg =
 root.querySelector<HTMLElement>(".letterhead-bg") ||
@@ -61,14 +63,16 @@ if (letterheadBg) {
 letterheadBg.style.position = "absolute";
 letterheadBg.style.top = "0";
 letterheadBg.style.left = "0";
+letterheadBg.style.right = "0";
+letterheadBg.style.bottom = "0";
 letterheadBg.style.width = "100%";
 letterheadBg.style.height = "100%";
 letterheadBg.style.objectFit = "fill";
 letterheadBg.style.zIndex = "0";
 letterheadBg.style.pointerEvents = "none";
 
-// Match the physical letterhead header & footer band so title never overlaps
-root.style.paddingTop = "44mm";
+// Extra clearance so QUOTATION / TAX INVOICE stays below letterhead header bar
+root.style.paddingTop = "48mm";
 root.style.paddingBottom = "22mm";
 
 root.querySelectorAll<HTMLElement>(".digital-header").forEach((hdr) => {
@@ -121,11 +125,12 @@ try {
     allowTaint: true,
     backgroundColor: "#ffffff",
     logging: false,
+    windowWidth: Math.max(target.scrollWidth, 794),
     ignoreElements: (el) => el.classList?.contains("no-print"),
     onclone: (clonedDoc) => {
       const clonedTarget =
         (clonedDoc.querySelector(targetSelector) as HTMLElement) || clonedDoc.body;
-      prepareClone(clonedDoc, clonedTarget);
+      applyPrintParityStyles(clonedDoc, clonedTarget);
     },
   });
 
@@ -140,7 +145,7 @@ try {
   const pageH = pdf.internal.pageSize.getHeight();
   const imgW = pageW;
   const imgH = (canvas.height * imgW) / canvas.width;
-  const imgData = canvas.toDataURL("image/jpeg", 0.88);
+  const imgData = canvas.toDataURL("image/jpeg", 0.9);
 
   if (imgH <= pageH + 4) {
     pdf.addImage(imgData, "JPEG", 0, 0, imgW, Math.min(imgH, pageH), undefined, "FAST");
