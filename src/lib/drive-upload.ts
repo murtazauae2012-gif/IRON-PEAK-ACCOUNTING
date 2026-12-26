@@ -9,7 +9,7 @@ const DRIVE_PROXY_URL =
 
 const FOLDER_IDS = {
 quotation: "1B_YmhB51GfewkTmQz6h0P1qCLS2GZh4k",
-invoice: "187frHohWaIA4pIcv0YceHHDa1NLcJfF4",
+invoice: "187frHohWaIA4plcvOVceHHDAlNLcJfF4",
 } as const;
 
 export async function uploadPdfToDrive({
@@ -43,3 +43,4 @@ headers: { "Content-Type": "text/plain;charset=utf-8" },
 body: payload,
 });
 }
+
