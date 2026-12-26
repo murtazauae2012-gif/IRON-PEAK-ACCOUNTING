@@ -20,25 +20,20 @@ function findBestTarget(targetSelector: string): HTMLElement {
   return (document.querySelector('[role="dialog"]') as HTMLElement) || document.body;
 }
 
-function sanitizeOklchDeep(doc: Document, root: HTMLElement) {
+const UNSUPPORTED_FN = /(?:oklch|oklab|lab|lch|color-mix|color)\([^)]*\)/gi;
+
+function sanitizeColorFunctions(doc: Document, root: HTMLElement) {
   doc.querySelectorAll("style").forEach((styleTag) => {
-    if (styleTag.textContent && /oklch|lab\(|lch\(|color-mix/i.test(styleTag.textContent)) {
-      styleTag.textContent = styleTag.textContent
-        .replace(/oklch\([^)]*\)/gi, "#111827")
-        .replace(/color-mix\([^)]*\)/gi, "#111827");
+    if (styleTag.textContent && UNSUPPORTED_FN.test(styleTag.textContent)) {
+      styleTag.textContent = styleTag.textContent.replace(UNSUPPORTED_FN, "#111827");
     }
   });
 
-  const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
-  for (const el of nodes) {
-    const styleAttr = el.getAttribute("style") || "";
-    if (/oklch|color-mix/i.test(styleAttr)) {
-      el.setAttribute(
-        "style",
-        styleAttr
-          .replace(/oklch\([^)]*\)/gi, "#111827")
-          .replace(/color-mix\([^)]*\)/gi, "#111827")
-      );
+  const all = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+  for (const el of all) {
+    const styleAttr = el.getAttribute("style");
+    if (styleAttr && UNSUPPORTED_FN.test(styleAttr)) {
+      el.setAttribute("style", styleAttr.replace(UNSUPPORTED_FN, "#111827"));
     }
   }
 }
@@ -52,41 +47,35 @@ export function SaveToDriveButton({
   const [status, setStatus] = useState<"idle" | "sent" | "error">("idle");
   const [errMsg, setErrMsg] = useState("");
 
-  async function renderCanvas(el: HTMLElement, useCors: boolean, scale: number) {
-    const { default: html2canvas } = await import("html2canvas");
-    return html2canvas(el, {
-      scale,
-      useCORS: useCors,
-      allowTaint: !useCors,
-      backgroundColor: "#ffffff",
-      logging: false,
-      windowWidth: Math.max(el.scrollWidth, 794),
-      windowHeight: el.scrollHeight,
-      onclone: (doc) => {
-        const target =
-          (doc.querySelector(targetSelector) as HTMLElement) ||
-          (doc.querySelector('[role="dialog"]') as HTMLElement) ||
-          doc.body;
-        sanitizeOklchDeep(doc, target);
-      },
-    });
-  }
-
   async function onClick() {
     const el = findBestTarget(targetSelector);
     setSaving(true);
     setStatus("idle");
     setErrMsg("");
     try {
-      const { jsPDF } = await import("jspdf");
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
 
-      let canvas: HTMLCanvasElement;
-      try {
-        canvas = await renderCanvas(el, true, 1.25);
-      } catch {
-        // Retry capture once with relaxed image CORS for external letterhead assets
-        canvas = await renderCanvas(el, false, 1);
-      }
+      const canvas = await html2canvas(el, {
+        scale: 1.25,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+        ignoreElements: (node) =>
+          node instanceof HTMLElement && node.tagName === "LINK" && node.rel === "stylesheet",
+        windowWidth: Math.max(el.scrollWidth, 794),
+        windowHeight: el.scrollHeight,
+        onclone: (doc) => {
+          const target =
+            (doc.querySelector(targetSelector) as HTMLElement) ||
+            (doc.querySelector('[role="dialog"]') as HTMLElement) ||
+            doc.body;
+          sanitizeColorFunctions(doc, target);
+        },
+      });
 
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
       const pageWidth = pdf.internal.pageSize.getWidth();
@@ -115,8 +104,7 @@ export function SaveToDriveButton({
       setStatus("sent");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.error("SaveToDrive failed:", err);
-      setErrMsg(msg.slice(0, 60));
+      setErrMsg(msg.slice(0, 70));
       setStatus("error");
     } finally {
       setSaving(false);
@@ -137,7 +125,7 @@ export function SaveToDriveButton({
         {label}
       </Button>
       {status === "error" && errMsg ? (
-        <span className="text-xs text-red-600 max-w-[220px] truncate" title={errMsg}>
+        <span className="text-xs text-red-600 max-w-[240px] truncate" title={errMsg}>
           {errMsg}
         </span>
       ) : null}
