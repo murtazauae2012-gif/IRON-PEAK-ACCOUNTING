@@ -95,6 +95,16 @@ function prepareTargetClone(doc: Document, root: HTMLElement, sourceRect: DOMRec
     }
   });
 
+    root.querySelectorAll<HTMLElement>('[data-words-box="true"]').forEach((box) => {
+    box.style.border = "1px solid #cbd5e1";
+    box.style.backgroundColor = "#f8fafc";
+    box.style.padding = "6px 10px";
+    box.style.fontStyle = "italic";
+    box.style.fontSize = "11px";
+    box.style.color = "#0f172a";
+    box.style.borderRadius = "4px";
+    box.style.display = "block";
+  });
   const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const el of nodes) {
     const inlineStyle = el.getAttribute("style");
@@ -205,3 +215,4 @@ export function SaveToDriveButton({
     </div>
   );
 }
+
