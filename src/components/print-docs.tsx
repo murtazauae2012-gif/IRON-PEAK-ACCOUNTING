@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+﻿import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -744,3 +744,28 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
   );
 }
 
+
+/* DRIVE_A4_EXPORT_FIX */
+[data-drive-export="true"], [data-pdf-sheet="true"] {
+width: 794px !important;
+max-width: 794px !important;
+min-width: 794px !important;
+overflow: visible !important;
+transform: none !important;
+box-sizing: border-box !important;
+}
+[data-drive-export="true"] table, [data-pdf-sheet="true"] table {
+width: 100% !important;
+table-layout: fixed !important;
+border-collapse: collapse !important;
+}
+[data-drive-export="true"] th, [data-drive-export="true"] td,
+[data-pdf-sheet="true"] th, [data-pdf-sheet="true"] td {
+white-space: nowrap !important;
+padding-left: 6px !important;
+padding-right: 6px !important;
+}
+[data-drive-export="true"] .totals-box, [data-pdf-sheet="true"] .totals-box {
+margin-left: auto !important;
+width: 260px !important;
+}
