@@ -400,3 +400,32 @@
   margin-left: auto !important;
   width: 260px !important;
 }
+
+/* Statement A4 Landscape + Multi-Page Auto Extension */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 10mm 12mm 10mm;
+  }
+  .statement-page {
+    width: 277mm;
+    max-width: 100%;
+    box-sizing: border-box;
+    break-after: page;
+    page-break-after: always;
+  }
+  .statement-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .print-page-break,
+  tr,
+  .statement-summary,
+  .statement-signatures {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+}
