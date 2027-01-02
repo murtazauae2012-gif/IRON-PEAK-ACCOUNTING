@@ -504,50 +504,56 @@ export function PrintStatement({ client }: { client: Client }) {
   );
 
   const settingsAny = settings as unknown as Record<string, unknown>;
-  const letterheadSrc =
+  const hasUploadedLetterhead = Boolean(
     (typeof settingsAny.letterheadDataUrl === "string" && settingsAny.letterheadDataUrl) ||
     (typeof settingsAny.letterheadImage === "string" && settingsAny.letterheadImage) ||
-    (typeof settingsAny.letterhead === "string" && settingsAny.letterhead) ||
-    "";
+    (typeof settingsAny.letterhead === "string" && settingsAny.letterhead),
+  );
+
+  const topHeaderSrc = "/letterhead-top.png";
+  const watermarkSrc = "/letterhead-watermark.png";
+  const footerSrc = "/letterhead-footer.png";
 
   const outstanding = totalLpo > 0 ? Math.max(0, totalLpo - totalPaid) : balanceDue;
 
   return (
     <div className="statement-sheet">
       <Sheet landscape>
-        <div className="relative overflow-hidden">
-          <div
-            className="statement-letterhead-top w-full overflow-hidden mb-3"
-            style={{ height: "28mm" }}
-          >
-            {letterheadSrc ? (
+        <div className="relative">
+          {/* Top Landscape Banner (no zoom/crop distortion) */}
+          <div className="w-full mb-3 flex items-center justify-center overflow-hidden" style={{ maxHeight: "32mm" }}>
+            {hasUploadedLetterhead ? (
               <img
-                src={letterheadSrc}
-                alt="Iron Peak Letterhead Header"
-                className="w-full h-full object-cover object-top"
+                src={topHeaderSrc}
+                alt="Iron Peak Header"
+                className="w-full h-auto object-contain"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
               />
             ) : (
               <CompanyHeader subtitle="STATEMENT OF CUSTOMER ACCOUNT" />
             )}
           </div>
 
-          {letterheadSrc && (
+          {/* Faint Center Watermark */}
+          {hasUploadedLetterhead && (
             <div
-              className="statement-watermark pointer-events-none"
+              className="pointer-events-none select-none flex items-center justify-center"
               style={{
                 position: "absolute",
                 inset: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
                 opacity: 0.06,
                 zIndex: 0,
               }}
             >
               <img
-                src={letterheadSrc}
+                src={watermarkSrc}
                 alt=""
-                className="w-[140mm] h-auto object-contain"
+                className="w-[120mm] h-auto object-contain"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
               />
             </div>
           )}
@@ -703,15 +709,15 @@ export function PrintStatement({ client }: { client: Client }) {
               />
             </div>
 
-            {letterheadSrc && (
-              <div
-                className="statement-footer-strip w-full overflow-hidden mt-4"
-                style={{ height: "11mm" }}
-              >
+            {hasUploadedLetterhead && (
+              <div className="w-full mt-4 flex items-center justify-center overflow-hidden" style={{ maxHeight: "14mm" }}>
                 <img
-                  src={letterheadSrc}
-                  alt="Iron Peak Letterhead Footer"
-                  className="w-full h-full object-cover object-bottom"
+                  src={footerSrc}
+                  alt="Iron Peak Footer"
+                  className="w-full h-auto object-contain"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
                 />
               </div>
             )}
