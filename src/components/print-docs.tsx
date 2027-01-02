@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -607,6 +607,7 @@ export function PrintStatement({ client }: { client: Client }) {
 
 export function DocumentDialog({ open, onClose, children, initialLetterhead = false }: { open: boolean; onClose: () => void; children: ReactNode; initialLetterhead?: boolean }) {
   const { settings, updateSettings } = useStore();
+  const contentRef = useRef<HTMLDivElement>(null);
   const [letterhead, setLetterhead] = useState(initialLetterhead);
   const [topMargin, setTopMargin] = useState(45);
   const lockedMargins = settings.lockedPageMargins;
@@ -641,7 +642,9 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
         }}
       >
         <DialogTitle className="sr-only">Document Preview</DialogTitle>
-        {children}
+        <div ref={contentRef} className="w-full">
+          {children}
+        </div>
         <div className="no-print sticky bottom-0 bg-neutral-100 pt-2 space-y-3">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-border bg-card p-3 text-sm">
             <label className="flex items-center gap-2 cursor-pointer font-medium">
@@ -722,6 +725,7 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
             <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Close</Button>
             {driveDocType && (
               <SaveToDriveButton
+                targetRef={contentRef}
                 docType={driveDocType}
                 folderId={DRIVE_FOLDERS[driveDocType]}
                 fileName={driveFileName}

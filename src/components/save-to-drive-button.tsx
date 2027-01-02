@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { DRIVE_FOLDERS, uploadPdfToDrive, type DocType } from "@/lib/drive-upload";
 
 type Props = {
+  targetRef?: RefObject<HTMLElement | null>;
   targetSelector?: string;
   docType?: DocType;
   folderId?: string;
@@ -23,8 +24,18 @@ type PreviewLayoutState = {
 };
 
 const UNSUPPORTED_COLOR_RE = /(?:oklch|oklab|lab|lch|color-mix|color)\([^)]*\)/gi;
+const A4_WIDTH_PX = 794; // 210mm at 96dpi
+const A4_HEIGHT_PX = 1123; // 297mm at 96dpi
+const CAPTURE_ATTR = "data-drive-capture-target";
 
-function getTargetElement(selector: string): HTMLElement {
+function getTargetElement(selector: string, targetRef?: RefObject<HTMLElement | null>): HTMLElement {
+  const refEl = targetRef?.current;
+  if (refEl) {
+    if (refEl.matches(selector)) return refEl;
+    const nested = refEl.querySelector<HTMLElement>(selector);
+    if (nested) return nested;
+    return refEl;
+  }
   const all = Array.from(document.querySelectorAll<HTMLElement>(selector));
   const visible = all.filter((el) => el.offsetParent !== null && el.offsetHeight > 100);
   if (visible.length > 0) return visible[visible.length - 1];
@@ -83,7 +94,6 @@ function detectDocMeta(
 function prepareTargetClone(
   doc: Document,
   root: HTMLElement,
-  sourceRect: DOMRect,
   layout: PreviewLayoutState
 ) {
   doc.querySelectorAll('link[rel="stylesheet"]').forEach((el) => el.remove());
@@ -94,8 +104,7 @@ function prepareTargetClone(
     }
   });
 
-  // Preserve exact A4 aspect ratio & real print typography without breaking grids/borders
-  const targetWidthPx = Math.max(Math.round(sourceRect.width), 794);
+  // Preserve exact A4 width, margins, table alignment, and normal letter-spacing
   const paddingTop = layout.letterheadMode ? `${layout.topMarginMm}mm` : "14mm";
   const paddingRight = `${layout.rightMarginMm + 2}mm`;
   const paddingBottom = "14mm";
@@ -103,27 +112,92 @@ function prepareTargetClone(
 
   const baseStyle = doc.createElement("style");
   baseStyle.textContent = `
+    *, *::before, *::after {
+      box-sizing: border-box !important;
+    }
     html, body {
       margin: 0 !important;
       padding: 0 !important;
+      width: ${A4_WIDTH_PX}px !important;
       background: #ffffff !important;
       font-family: 'Helvetica Neue', Arial, Helvetica, sans-serif !important;
+      letter-spacing: normal !important;
       color: #111827 !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
     .print-sheet {
-      width: ${targetWidthPx}px !important;
-      min-height: ${Math.round((targetWidthPx * 297) / 210)}px !important;
-      margin: 0 auto !important;
+      width: ${A4_WIDTH_PX}px !important;
+      min-width: ${A4_WIDTH_PX}px !important;
+      max-width: ${A4_WIDTH_PX}px !important;
+      min-height: ${A4_HEIGHT_PX}px !important;
+      margin: 0 !important;
       padding: ${paddingTop} ${paddingRight} ${paddingBottom} ${paddingLeft} !important;
       background: #ffffff !important;
       position: relative !important;
       overflow: hidden !important;
       box-sizing: border-box !important;
+      letter-spacing: normal !important;
       --letterhead-top: ${layout.topMarginMm}mm !important;
       --page-left: ${layout.leftMarginMm}mm !important;
       --page-right: ${layout.rightMarginMm}mm !important;
+    }
+    .print-sheet table {
+      border-collapse: collapse !important;
+      letter-spacing: normal !important;
+    }
+    .print-sheet .document-items-table {
+      width: 100% !important;
+      table-layout: auto !important;
+      border-collapse: collapse !important;
+    }
+    .print-sheet .document-items-table th,
+    .print-sheet .document-items-table td {
+      letter-spacing: normal !important;
+      vertical-align: top !important;
+    }
+    .print-sheet .whitespace-nowrap {
+      white-space: nowrap !important;
+    }
+    .print-sheet .text-right {
+      text-align: right !important;
+    }
+    .print-sheet .text-center {
+      text-align: center !important;
+    }
+    .print-sheet .text-left {
+      text-align: left !important;
+    }
+    .print-sheet .tabular-nums {
+      font-variant-numeric: tabular-nums !important;
+    }
+    .print-sheet .flex {
+      display: flex !important;
+    }
+    .print-sheet .items-end {
+      align-items: flex-end !important;
+    }
+    .print-sheet .justify-between {
+      justify-content: space-between !important;
+    }
+    .print-sheet .shrink-0 {
+      flex-shrink: 0 !important;
+    }
+    .print-sheet .grid-cols-2 {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .print-sheet table.shrink-0 {
+      width: auto !important;
+      flex-shrink: 0 !important;
+      margin-left: auto !important;
+    }
+    .print-sheet table.shrink-0 td {
+      white-space: nowrap !important;
+      letter-spacing: normal !important;
+    }
+    .print-sheet .document-title {
+      letter-spacing: 0.18em !important;
     }
   `;
   doc.head.appendChild(baseStyle);
@@ -133,7 +207,6 @@ function prepareTargetClone(
     root.querySelector<HTMLElement>('img[alt*="letterhead" i], img[src*="letterhead" i]');
 
   if (layout.letterheadMode) {
-    // Match preview letterhead mode: hide digital header, show document title and uploaded letterhead image
     root.querySelectorAll<HTMLElement>(".digital-header").forEach((hdr) => {
       hdr.style.display = "none";
     });
@@ -152,7 +225,6 @@ function prepareTargetClone(
       letterheadBg.style.pointerEvents = "none";
     }
   } else {
-    // Match preview digital mode: keep digital header visible, hide document title and letterhead image
     root.querySelectorAll<HTMLElement>(".digital-header").forEach((hdr) => {
       hdr.style.display = "";
     });
@@ -169,6 +241,22 @@ function prepareTargetClone(
       child.style.position = "relative";
       child.style.zIndex = "1";
     }
+  });
+
+  // Prevent squeezing on numeric headers/cells and the Subtotal/VAT/Grand Total summary table
+  root.querySelectorAll<HTMLElement>(".document-items-table th.whitespace-nowrap, .document-items-table td.whitespace-nowrap").forEach((cell) => {
+    cell.style.whiteSpace = "nowrap";
+    cell.style.letterSpacing = "normal";
+  });
+
+  root.querySelectorAll<HTMLElement>("table.shrink-0").forEach((summaryTable) => {
+    summaryTable.style.width = "auto";
+    summaryTable.style.flexShrink = "0";
+    summaryTable.style.borderCollapse = "collapse";
+    summaryTable.querySelectorAll<HTMLElement>("td").forEach((cell) => {
+      cell.style.whiteSpace = "nowrap";
+      cell.style.letterSpacing = "normal";
+    });
   });
 
   root.querySelectorAll<HTMLElement>('[data-words-box="true"]').forEach((box) => {
@@ -192,6 +280,7 @@ function prepareTargetClone(
 }
 
 export function SaveToDriveButton({
+  targetRef,
   targetSelector = ".print-sheet",
   docType: explicitType,
   folderId: explicitFolderId,
@@ -207,7 +296,7 @@ export function SaveToDriveButton({
   const [errMsg, setErrMsg] = useState("");
 
   async function onClick() {
-    const target = getTargetElement(targetSelector);
+    const target = getTargetElement(targetSelector, targetRef);
     const { docType, fileName } = detectDocMeta(target, explicitType, explicitName);
     const folderId = explicitFolderId?.trim() || DRIVE_FOLDERS[docType];
     const layout = readPreviewLayoutState(target, {
@@ -217,12 +306,12 @@ export function SaveToDriveButton({
       leftMarginMm,
       rightMarginMm,
     });
-    const sourceRect = target.getBoundingClientRect();
 
     setSaving(true);
     setStatus("idle");
     setErrMsg("");
 
+    target.setAttribute(CAPTURE_ATTR, "true");
     try {
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
         import("html2canvas"),
@@ -235,12 +324,19 @@ export function SaveToDriveButton({
         allowTaint: true,
         backgroundColor: "#ffffff",
         logging: false,
-        windowWidth: Math.max(Math.round(sourceRect.width), 794),
+        width: A4_WIDTH_PX,
+        windowWidth: A4_WIDTH_PX,
+        scrollX: 0,
+        scrollY: 0,
+        x: 0,
+        y: 0,
         ignoreElements: (el) => el.classList?.contains("no-print"),
         onclone: (clonedDoc) => {
           const clonedTarget =
-            (clonedDoc.querySelector(targetSelector) as HTMLElement) || clonedDoc.body;
-          prepareTargetClone(clonedDoc, clonedTarget, sourceRect, layout);
+            clonedDoc.querySelector<HTMLElement>(`[${CAPTURE_ATTR}="true"]`) ||
+            clonedDoc.querySelector<HTMLElement>(targetSelector) ||
+            clonedDoc.body;
+          prepareTargetClone(clonedDoc, clonedTarget, layout);
         },
       });
 
@@ -281,6 +377,7 @@ export function SaveToDriveButton({
       setErrMsg(msg.slice(0, 80));
       setStatus("error");
     } finally {
+      target.removeAttribute(CAPTURE_ATTR);
       setSaving(false);
     }
   }
