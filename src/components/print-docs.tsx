@@ -391,9 +391,9 @@ export function PrintQuotation({ quotation }: { quotation: Quotation }) {
 /* ---------- PAYMENT RECEIPT VOUCHER ---------- */
 
 const numToWords = (n: number, cur: string): string => {
-  const a = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
-  const b = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
-  const g = ["","Thousand","Million","Billion"];
+  const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const g = ["", "Thousand", "Million", "Billion"];
   const num = Math.floor(n);
   if (num === 0) return `Zero ${cur} Only`;
   const chunk = (x: number): string => {
@@ -496,110 +496,224 @@ export function PrintVoucher({ invoice, payment }: { invoice: Invoice; payment: 
 
 export function PrintStatement({ client }: { client: Client }) {
   const { invoices, purchaseOrders, quotations, settings } = useStore();
-  const { rows, totalLpo, totalBilled, totalPaid, balanceDue: outstanding } = buildClientStatement(
+  const { rows, totalLpo, totalBilled, totalPaid, balanceDue } = buildClientStatement(
     client.id,
     purchaseOrders,
     invoices,
     quotations,
   );
 
+  const settingsAny = settings as Record<string, unknown>;
+  const letterheadSrc =
+    (typeof settingsAny.letterheadDataUrl === "string" && settingsAny.letterheadDataUrl) ||
+    (typeof settingsAny.letterheadImage === "string" && settingsAny.letterheadImage) ||
+    (typeof settingsAny.letterhead === "string" && settingsAny.letterhead) ||
+    "";
+
+  const outstanding = totalLpo > 0 ? Math.max(0, totalLpo - totalPaid) : balanceDue;
+
   return (
-    <Sheet landscape>
-      <CompanyHeader subtitle="STATEMENT OF CUSTOMER ACCOUNT" />
-      <DocumentTitle title="STATEMENT" />
-
-      <div className="mb-2 text-xs font-bold uppercase" style={{ color: "#0f766e" }}>Customer Details</div>
-      <table className="w-full text-[13px] mb-4">
-        <tbody>
-          <tr>
-            <td className={rowLabel} style={{ width: "18%" }}>Client Name:</td>
-            <td style={{ width: "40%" }}>{client.name}</td>
-            <td className={rowLabel} style={{ width: "18%" }}>Statement Date:</td>
-            <td style={{ width: "24%" }}>{new Date().toISOString().slice(0, 10)}</td>
-          </tr>
-          <tr>
-            <td className={rowLabel}>Contact Person:</td><td>{client.contact}</td>
-            <td className={rowLabel}>Account Status:</td>
-            <td className="font-semibold" style={{ color: outstanding > 0 ? "#b45309" : "#0f766e" }}>
-              {outstanding > 0 ? "OUTSTANDING" : "SETTLED"}
-            </td>
-          </tr>
-          <tr>
-            <td className={rowLabel}>Email / Phone:</td>
-            <td colSpan={3}>{client.email} / {client.phone}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <table className="w-full border-collapse mb-4">
-        <thead>
-          <tr style={headBg}>
-            <th className={cellHead}>Total LPO Amount</th>
-            <th className={cellHead}>Total Paid to Date</th>
-            <th className={cellHead}>Outstanding Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr style={totalBg}>
-            <td className={cellBody + " text-center tabular-nums font-bold"}>{money(totalLpo, settings.currency)}</td>
-            <td className={cellBody + " text-center tabular-nums font-bold"} style={{ color: "#0f766e" }}>
-              {money(totalPaid, settings.currency)}
-            </td>
-            <td className={cellBody + " text-center tabular-nums font-bold"} style={{ color: "#b45309" }}>
-              {money(outstanding, settings.currency)}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <table className="w-full border-collapse table-auto text-[12px]">
-        <thead>
-          <tr style={headBg}>
-            <th className={cellHead + " text-left whitespace-nowrap"}>Doc Date</th>
-            <th className={cellHead + " text-left"}>Project Name</th>
-            <th className={cellHead + " text-left whitespace-nowrap"}>Invoice / Voucher</th>
-            <th className={cellHead + " text-left whitespace-nowrap"}>LPO No.</th>
-            <th className={cellHead + " text-right whitespace-nowrap"}>LPO Amount</th>
-            <th className={cellHead + " text-right whitespace-nowrap"}>Invoice Billed</th>
-            <th className={cellHead + " text-right whitespace-nowrap"}>Paid Amount</th>
-            <th className={cellHead + " text-right whitespace-nowrap"}>Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              <td className={cellBody + " whitespace-nowrap text-[11px]"}>{r.date}</td>
-              <td className={cellBody + " break-words text-[12px]"}>{r.project}</td>
-              <td className={cellBody + " font-mono text-[11px] whitespace-nowrap"}>{r.invoiceRef}</td>
-              <td className={cellBody + " font-mono text-[11px] whitespace-nowrap"}>{r.lpoNo || "-"}</td>
-              <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}>{r.lpoAmount ? money(r.lpoAmount, settings.currency) : "-"}</td>
-              <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}>{r.billed ? money(r.billed, settings.currency) : "-"}</td>
-              <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"} style={{ color: r.paid ? "#0f766e" : undefined }}>
-                {r.paid ? money(r.paid, settings.currency) : "-"}
-              </td>
-              <td className={cellBody + " text-right tabular-nums font-semibold whitespace-nowrap text-[11px]"}>{money(r.balance, settings.currency)}</td>
-            </tr>
-          ))}
-          <tr style={totalBg}>
-            <td colSpan={4} className={cellBody + " text-right font-bold uppercase whitespace-nowrap text-[11px]"}>Total Summary:</td>
-            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(totalLpo, settings.currency)}</td>
-            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(totalBilled, settings.currency)}</td>
-            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(totalPaid, settings.currency)}</td>
-            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(outstanding, settings.currency)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div className="mt-6 text-[11px]">
-        <div className="font-bold uppercase mb-1" style={{ color: "#0f766e" }}>Important Notes:</div>
-        <ol className="list-decimal pl-5 space-y-0.5">
-          <li>This statement reflects all finalized invoices and partial or full payment receipts allocated against active LPOs.</li>
-          <li>'Paid Amount' column shows breakdown adjustments per installment.</li>
-          <li>Any discrepancy must be reported to our accounts department within 7 business working days.</li>
-        </ol>
+    <Sheet landscape className="statement-sheet relative overflow-hidden">
+      <div
+        className="statement-letterhead-top w-full overflow-hidden mb-3"
+        style={{ height: "28mm" }}
+      >
+        {letterheadSrc ? (
+          <img
+            src={letterheadSrc}
+            alt="Iron Peak Letterhead Header"
+            className="w-full h-full object-cover object-top"
+          />
+        ) : (
+          <CompanyHeader subtitle="STATEMENT OF CUSTOMER ACCOUNT" />
+        )}
       </div>
 
-      <SignatureBlock left="Prepared By (Finance Dept)" right="Confirmed By (Customer Audit)" />
+      {letterheadSrc && (
+        <div
+          className="statement-watermark pointer-events-none"
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: 0.06,
+            zIndex: 0,
+          }}
+        >
+          <img
+            src={letterheadSrc}
+            alt=""
+            className="w-[140mm] h-auto object-contain"
+          />
+        </div>
+      )}
+
+      <div className="relative z-10">
+        <DocumentTitle title="STATEMENT" />
+
+        <div className="mb-2 text-xs font-bold uppercase" style={{ color: "#0f766e" }}>
+          Customer Details
+        </div>
+        <table className="w-full text-[13px] mb-4">
+          <tbody>
+            <tr>
+              <td className={rowLabel} style={{ width: "18%" }}>Client Name:</td>
+              <td style={{ width: "40%" }}>{client.name}</td>
+              <td className={rowLabel} style={{ width: "18%" }}>Statement Date:</td>
+              <td style={{ width: "24%" }}>{new Date().toISOString().slice(0, 10)}</td>
+            </tr>
+            <tr>
+              <td className={rowLabel}>Contact Person:</td>
+              <td>{client.contact}</td>
+              <td className={rowLabel}>Account Status:</td>
+              <td
+                className="font-semibold"
+                style={{ color: outstanding > 0 ? "#b45309" : "#0f766e" }}
+              >
+                {outstanding > 0 ? "OUTSTANDING" : "SETTLED"}
+              </td>
+            </tr>
+            <tr>
+              <td className={rowLabel}>Email / Phone:</td>
+              <td colSpan={3}>
+                {client.email} / {client.phone}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table className="w-full border-collapse mb-4 statement-summary">
+          <thead>
+            <tr style={headBg}>
+              <th className={cellHead}>Total LPO Amount</th>
+              <th className={cellHead}>Total Paid to Date</th>
+              <th className={cellHead}>Outstanding Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={totalBg}>
+              <td className={cellBody + " text-center tabular-nums font-bold"}>
+                {money(totalLpo, settings.currency)}
+              </td>
+              <td
+                className={cellBody + " text-center tabular-nums font-bold"}
+                style={{ color: "#0f766e" }}
+              >
+                {money(totalPaid, settings.currency)}
+              </td>
+              <td
+                className={cellBody + " text-center tabular-nums font-bold"}
+                style={{ color: "#b45309" }}
+              >
+                {money(outstanding, settings.currency)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table className="w-full border-collapse table-auto text-[12px]">
+          <thead style={{ display: "table-header-group" }}>
+            <tr style={headBg}>
+              <th className={cellHead + " text-left whitespace-nowrap"}>Doc Date</th>
+              <th className={cellHead + " text-left"}>Project Name</th>
+              <th className={cellHead + " text-left whitespace-nowrap"}>Invoice / Voucher</th>
+              <th className={cellHead + " text-left whitespace-nowrap"}>LPO No.</th>
+              <th className={cellHead + " text-right whitespace-nowrap"}>LPO Amount</th>
+              <th className={cellHead + " text-right whitespace-nowrap"}>Invoice Billed</th>
+              <th className={cellHead + " text-right whitespace-nowrap"}>Paid Amount</th>
+              <th className={cellHead + " text-right whitespace-nowrap"}>Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="print-page-break">
+                <td className={cellBody + " whitespace-nowrap text-[11px]"}>{r.date}</td>
+                <td className={cellBody + " break-words text-[12px]"}>{r.project}</td>
+                <td className={cellBody + " font-mono text-[11px] whitespace-nowrap"}>
+                  {r.invoiceRef}
+                </td>
+                <td className={cellBody + " font-mono text-[11px] whitespace-nowrap"}>
+                  {r.lpoNo || "-"}
+                </td>
+                <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}>
+                  {r.lpoAmount ? money(r.lpoAmount, settings.currency) : "-"}
+                </td>
+                <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}>
+                  {r.billed ? money(r.billed, settings.currency) : "-"}
+                </td>
+                <td
+                  className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}
+                  style={{ color: r.paid ? "#0f766e" : undefined }}
+                >
+                  {r.paid ? money(r.paid, settings.currency) : "-"}
+                </td>
+                <td className={cellBody + " text-right tabular-nums font-semibold whitespace-nowrap text-[11px]"}>
+                  {money(r.balance, settings.currency)}
+                </td>
+              </tr>
+            ))}
+            <tr style={totalBg} className="print-page-break">
+              <td
+                colSpan={4}
+                className={cellBody + " text-right font-bold uppercase whitespace-nowrap text-[11px]"}
+              >
+                Total Summary:
+              </td>
+              <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>
+                {money(totalLpo, settings.currency)}
+              </td>
+              <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>
+                {money(totalBilled, settings.currency)}
+              </td>
+              <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>
+                {money(totalPaid, settings.currency)}
+              </td>
+              <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>
+                {money(outstanding, settings.currency)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div className="mt-6 text-[11px] print-page-break">
+          <div className="font-bold uppercase mb-1" style={{ color: "#0f766e" }}>
+            Important Notes:
+          </div>
+          <ol className="list-decimal pl-5 space-y-0.5">
+            <li>
+              This statement reflects all finalized invoices and partial or full payment receipts
+              allocated against active LPOs.
+            </li>
+            <li>&apos;Paid Amount&apos; column shows breakdown adjustments per installment.</li>
+            <li>
+              Any discrepancy must be reported to our accounts department within 7 business working
+              days.
+            </li>
+          </ol>
+        </div>
+
+        <div className="statement-signatures print-page-break">
+          <SignatureBlock
+            left="Prepared By (Finance Dept)"
+            right="Confirmed By (Customer Audit)"
+          />
+        </div>
+
+        {letterheadSrc && (
+          <div
+            className="statement-footer-strip w-full overflow-hidden mt-4"
+            style={{ height: "11mm" }}
+          >
+            <img
+              src={letterheadSrc}
+              alt="Iron Peak Letterhead Footer"
+              className="w-full h-full object-cover object-bottom"
+            />
+          </div>
+        )}
+      </div>
     </Sheet>
   );
 }
@@ -712,11 +826,13 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
                   checked={!!lockedMargins}
                   onCheckedChange={(locked) => {
                     if (!locked) setTopMargin(effectiveTopMargin);
-                    updateSettings({ lockedPageMargins: locked ? {
-                      top: effectiveTopMargin,
-                      left: settings.pageMarginLeft ?? 12,
-                      right: settings.pageMarginRight ?? 12,
-                    } : null });
+                    updateSettings({
+                      lockedPageMargins: locked ? {
+                        top: effectiveTopMargin,
+                        left: settings.pageMarginLeft ?? 12,
+                        right: settings.pageMarginRight ?? 12,
+                      } : null
+                    });
                   }}
                 />
                 Lock Page Margins
@@ -738,7 +854,7 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
                 rightMarginMm={settings.pageMarginRight ?? 12}
               />
             )}
-          <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / Save PDF</Button>
+            <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / Save PDF</Button>
           </DialogFooter>
         </div>
       </DialogContent>
