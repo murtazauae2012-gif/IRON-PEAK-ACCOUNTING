@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Printer, X } from "lucide-react";
 import { DocumentItemsTable } from "@/components/document-items-table";
 import { SaveToDriveButton } from "@/components/save-to-drive-button";
+import { DRIVE_FOLDERS, type DocType } from "@/lib/drive-upload";
 import {
   useStore, money, invoiceTotal,
   quoteSubtotal, quoteTotal,
@@ -611,6 +612,19 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
   const lockedMargins = settings.lockedPageMargins;
   const effectiveTopMargin = lockedMargins?.top ?? topMargin;
   const hasLetterheadImage = !!settings.letterhead;
+  let driveDocType: DocType | null = null;
+  let driveFileName: string | undefined;
+  if (isValidElement(children)) {
+    if (children.type === PrintInvoice) {
+      driveDocType = "invoice";
+      const inv = (children.props as { invoice?: Invoice }).invoice;
+      if (inv?.no) driveFileName = `${inv.no.replace(/\s+/g, "-")}.pdf`;
+    } else if (children.type === PrintQuotation) {
+      driveDocType = "quotation";
+      const quote = (children.props as { quotation?: Quotation }).quotation;
+      if (quote?.no) driveFileName = `${quote.no.replace(/\s+/g, "-")}.pdf`;
+    }
+  }
 
   useEffect(() => {
     if (open) setLetterhead(initialLetterhead);
@@ -648,8 +662,8 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
                 />
                 <span className="hidden sm:inline">
                   {hasLetterheadImage
-                    ? "Your uploaded letterhead is placed behind the document â€” the digital header is hidden."
-                    : "Space for your paper's printed logo â€” the company header is hidden."}
+                    ? "Your uploaded letterhead is placed behind the document — the digital header is hidden."
+                    : "Space for your paper's printed logo — the company header is hidden."}
                 </span>
               </label>
             )}
@@ -706,7 +720,18 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={onClose}><X className="h-4 w-4" /> Close</Button>
-            <SaveToDriveButton docType="quotation" fileName="document.pdf" />
+            {driveDocType && (
+              <SaveToDriveButton
+                docType={driveDocType}
+                folderId={DRIVE_FOLDERS[driveDocType]}
+                fileName={driveFileName}
+                letterheadMode={letterhead}
+                hasLetterheadImage={hasLetterheadImage}
+                topMarginMm={effectiveTopMargin}
+                leftMarginMm={settings.pageMarginLeft ?? 12}
+                rightMarginMm={settings.pageMarginRight ?? 12}
+              />
+            )}
           <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / Save PDF</Button>
           </DialogFooter>
         </div>
