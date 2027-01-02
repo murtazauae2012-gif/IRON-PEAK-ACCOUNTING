@@ -1,3 +1,4 @@
+﻿import { AuthGate } from '../components/login-gate';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -82,15 +83,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "IRONPEAK – Project Accounting & Billing" },
+      { title: "IRONPEAK â€“ Project Accounting & Billing" },
       { name: "description", content: "Elite project-based enterprise accounting, billing, expenses and VAT reporting for fabrication and contracting businesses." },
       { name: "author", content: "IRON PEAK" },
-      { property: "og:title", content: "IRONPEAK – Project Accounting & Billing" },
+      { property: "og:title", content: "IRONPEAK â€“ Project Accounting & Billing" },
       { property: "og:description", content: "Elite project-based enterprise accounting, billing, expenses and VAT reporting for fabrication and contracting businesses." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "IRONPEAK – Project Accounting & Billing" },
+      { name: "twitter:title", content: "IRONPEAK â€“ Project Accounting & Billing" },
       { name: "twitter:description", content: "Elite project-based enterprise accounting, billing, expenses and VAT reporting for fabrication and contracting businesses." },
       { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/fd28f77c-7de4-466d-9796-e5b1d98a8b85/id-preview-7b29448d--1cfc1a9d-3950-4b61-82b8-90f1085e5b21.lovable.app-1783571603547.png" },
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/fd28f77c-7de4-466d-9796-e5b1d98a8b85/id-preview-7b29448d--1cfc1a9d-3950-4b61-82b8-90f1085e5b21.lovable.app-1783571603547.png" },
@@ -142,7 +143,7 @@ function RootComponent() {
                 </div>
               </header>
               <main className="flex-1 p-6 overflow-x-hidden">
-                <Outlet />
+                <AuthGate><Outlet /></AuthGate>
               </main>
             </div>
           </div>
@@ -152,3 +153,4 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
+
