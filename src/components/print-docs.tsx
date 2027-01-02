@@ -1,4 +1,4 @@
-﻿import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,6 +27,7 @@ function Sheet({ children, landscape = false, typography = false }: { children: 
         width: landscape ? "297mm" : "210mm",
         maxWidth: "100%",
         minHeight: landscape ? "210mm" : "297mm",
+        boxSizing: "border-box",
         padding: "14mm calc(var(--page-right, 12mm) + 2mm) 14mm calc(var(--page-left, 12mm) + 2mm)",
         fontFamily: "'Helvetica Neue', Arial, sans-serif",
         fontSize: typography ? `${settings.documentLayout.fontSize}px` : undefined,
@@ -157,15 +158,15 @@ export function PrintDeliveryNote({ note }: { note: DeliveryNote }) {
             <td className={rowLabel}>D/N Date:</td><td>{note.date}</td>
           </tr>
           <tr>
-            <td className={rowLabel}>TRN No:</td><td className="font-mono">{note.trnNo || client?.trnNo || "â€”"}</td>
-            <td className={rowLabel}>PO / LPO No:</td><td className="font-mono">{note.poNo || "â€”"}</td>
+            <td className={rowLabel}>TRN No:</td><td className="font-mono">{note.trnNo || client?.trnNo || "-"}</td>
+            <td className={rowLabel}>PO / LPO No:</td><td className="font-mono">{note.poNo || "-"}</td>
           </tr>
           <tr>
             <td className={rowLabel}>Project Name:</td><td>{note.projectName}</td>
-            <td className={rowLabel}>PO Date:</td><td>{note.poDate || "â€”"}</td>
+            <td className={rowLabel}>PO Date:</td><td>{note.poDate || "-"}</td>
           </tr>
           <tr>
-            <td className={rowLabel}>Project Location:</td><td>{note.projectLocation || "â€”"}</td>
+            <td className={rowLabel}>Project Location:</td><td>{note.projectLocation || "-"}</td>
             <td className={rowLabel}>{invoice ? "Invoice No:" : ""}</td>
             <td className={invoice ? "font-mono" : "tabular-nums"}>{invoice ? invoice.no : ""}</td>
           </tr>
@@ -216,7 +217,7 @@ export function PrintPurchaseOrder({ order }: { order: PurchaseOrder }) {
         <tr><td className={rowLabel}>Client Name:</td><td>{client?.name}</td><td className={rowLabel}>PO / LPO No:</td><td>{order.poNo}</td></tr>
         <tr><td className={rowLabel}>Contact Person:</td><td>{client?.contact}</td><td className={rowLabel}>PO Date:</td><td>{order.date}</td></tr>
         <tr><td className={rowLabel}>Project Name:</td><td>{order.projectName}</td><td className={rowLabel}>PO Value:</td><td>{money(order.value, settings.currency)}</td></tr>
-        <tr><td className={rowLabel}>Project Location:</td><td>{order.projectLocation || "â€”"}</td><td className={rowLabel}>TRN No:</td><td>{client?.trnNo || "â€”"}</td></tr>
+        <tr><td className={rowLabel}>Project Location:</td><td>{order.projectLocation || "-"}</td><td className={rowLabel}>TRN No:</td><td>{client?.trnNo || "-"}</td></tr>
       </tbody></table>
       <DocumentItemsTable items={order.items} kind="purchaseOrder" taxRate={0} />
       {order.notes && <div className="mt-4 whitespace-pre-wrap">{order.notes}</div>}
@@ -236,7 +237,7 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
       ? money(summary.lpoRemainingAfterThis, cur)
       : summary.hasParentLpo
         ? money(0, cur)
-        : "â€”";
+        : "-";
   return (
     <Sheet typography>
       <CompanyHeader subtitle="TAX INVOICE" />
@@ -257,13 +258,13 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
           </tr>
           <tr>
             <td className={rowLabel}>TRN No:</td>
-            <td className="font-mono">{invoice.trnNo ?? client?.trnNo ?? "â€”"}</td>
-            <td className={rowLabel}>LPO Number:</td><td className="font-mono">{invoice.lpoNo || "â€”"}</td>
+            <td className="font-mono">{invoice.trnNo ?? client?.trnNo ?? "-"}</td>
+            <td className={rowLabel}>LPO Number:</td><td className="font-mono">{invoice.lpoNo || "-"}</td>
           </tr>
           <tr>
             <td className={rowLabel}>Project Name:</td><td>{invoice.projectName}</td>
             <td className={rowLabel}>LPO Value:</td>
-            <td className="tabular-nums">{summary.lpoValue !== null ? money(summary.lpoValue, cur) : "â€”"}</td>
+            <td className="tabular-nums">{summary.lpoValue !== null ? money(summary.lpoValue, cur) : "-"}</td>
           </tr>
           {invoice.dueDate?.trim() && (
             <tr>
@@ -296,7 +297,7 @@ export function PrintInvoice({ invoice }: { invoice: Invoice }) {
         <div className="font-bold" style={{ color: "#0f766e" }}>
           LPO Balance Remaining: <span className="tabular-nums text-black">{lpoBalanceValue}</span>
         </div>
-        {summary.usingOriginalItems && summary.sourceRef !== "â€”" && (
+        {summary.usingOriginalItems && summary.sourceRef !== "-" && summary.sourceRef !== "—" && (
           <div className="text-[11px] italic" style={{ color: "#475569" }}>
             Original items per {summary.sourceRef}
           </div>
@@ -348,7 +349,7 @@ export function PrintQuotation({ quotation }: { quotation: Quotation }) {
           </tr>
           <tr>
             <td className={rowLabel}>TRN No:</td>
-            <td className="font-mono">{quotation.trnNo ?? client?.trnNo ?? "â€”"}</td>
+            <td className="font-mono">{quotation.trnNo ?? client?.trnNo ?? "-"}</td>
             <td className={rowLabel}>Valid Until:</td><td>{quotation.validUntil}</td>
           </tr>
           <tr>
@@ -444,7 +445,7 @@ export function PrintVoucher({ invoice, payment }: { invoice: Invoice; payment: 
             <td className={rowLabel}>The Sum Of:</td>
             <td className="italic">{numToWords(payment.amount, settings.currency)}</td>
             <td className={rowLabel}>LPO / PO Ref:</td>
-            <td className="font-mono">{invoice.lpoNo || "â€”"}</td>
+            <td className="font-mono">{invoice.lpoNo || "-"}</td>
           </tr>
           <tr>
             <td className={rowLabel}>Invoice Ref:</td>
@@ -551,40 +552,40 @@ export function PrintStatement({ client }: { client: Client }) {
         </tbody>
       </table>
 
-      <table className="w-full border-collapse">
+      <table className="w-full border-collapse table-auto text-[12px]">
         <thead>
           <tr style={headBg}>
-            <th className={cellHead + " text-left"}>Doc Date</th>
+            <th className={cellHead + " text-left whitespace-nowrap"}>Doc Date</th>
             <th className={cellHead + " text-left"}>Project Name</th>
-            <th className={cellHead + " text-left"}>Invoice / Voucher</th>
-            <th className={cellHead + " text-left"}>LPO No.</th>
-            <th className={cellHead + " text-right"}>LPO Amount</th>
-            <th className={cellHead + " text-right"}>Invoice Billed</th>
-            <th className={cellHead + " text-right"}>Paid Amount</th>
-            <th className={cellHead + " text-right"}>Balance</th>
+            <th className={cellHead + " text-left whitespace-nowrap"}>Invoice / Voucher</th>
+            <th className={cellHead + " text-left whitespace-nowrap"}>LPO No.</th>
+            <th className={cellHead + " text-right whitespace-nowrap"}>LPO Amount</th>
+            <th className={cellHead + " text-right whitespace-nowrap"}>Invoice Billed</th>
+            <th className={cellHead + " text-right whitespace-nowrap"}>Paid Amount</th>
+            <th className={cellHead + " text-right whitespace-nowrap"}>Balance</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              <td className={cellBody}>{r.date}</td>
-              <td className={cellBody}>{r.project}</td>
-              <td className={cellBody + " font-mono text-[11px]"}>{r.invoiceRef}</td>
-              <td className={cellBody + " font-mono text-[11px]"}>{r.lpoNo || "â€”"}</td>
-              <td className={cellBody + " text-right tabular-nums"}>{r.lpoAmount ? money(r.lpoAmount, settings.currency) : "â€”"}</td>
-              <td className={cellBody + " text-right tabular-nums"}>{r.billed ? money(r.billed, settings.currency) : "â€”"}</td>
-              <td className={cellBody + " text-right tabular-nums"} style={{ color: r.paid ? "#0f766e" : undefined }}>
-                {r.paid ? money(r.paid, settings.currency) : "â€”"}
+              <td className={cellBody + " whitespace-nowrap text-[11px]"}>{r.date}</td>
+              <td className={cellBody + " break-words text-[12px]"}>{r.project}</td>
+              <td className={cellBody + " font-mono text-[11px] whitespace-nowrap"}>{r.invoiceRef}</td>
+              <td className={cellBody + " font-mono text-[11px] whitespace-nowrap"}>{r.lpoNo || "-"}</td>
+              <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}>{r.lpoAmount ? money(r.lpoAmount, settings.currency) : "-"}</td>
+              <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"}>{r.billed ? money(r.billed, settings.currency) : "-"}</td>
+              <td className={cellBody + " text-right tabular-nums whitespace-nowrap text-[11px]"} style={{ color: r.paid ? "#0f766e" : undefined }}>
+                {r.paid ? money(r.paid, settings.currency) : "-"}
               </td>
-              <td className={cellBody + " text-right tabular-nums font-semibold"}>{money(r.balance, settings.currency)}</td>
+              <td className={cellBody + " text-right tabular-nums font-semibold whitespace-nowrap text-[11px]"}>{money(r.balance, settings.currency)}</td>
             </tr>
           ))}
           <tr style={totalBg}>
-            <td colSpan={4} className={cellBody + " text-right font-bold uppercase"}>Total Summary:</td>
-            <td className={cellBody + " text-right tabular-nums font-bold"}>{money(totalLpo, settings.currency)}</td>
-            <td className={cellBody + " text-right tabular-nums font-bold"}>{money(totalBilled, settings.currency)}</td>
-            <td className={cellBody + " text-right tabular-nums font-bold"}>{money(totalPaid, settings.currency)}</td>
-            <td className={cellBody + " text-right tabular-nums font-bold"}>{money(outstanding, settings.currency)}</td>
+            <td colSpan={4} className={cellBody + " text-right font-bold uppercase whitespace-nowrap text-[11px]"}>Total Summary:</td>
+            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(totalLpo, settings.currency)}</td>
+            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(totalBilled, settings.currency)}</td>
+            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(totalPaid, settings.currency)}</td>
+            <td className={cellBody + " text-right tabular-nums font-bold whitespace-nowrap text-[11px]"}>{money(outstanding, settings.currency)}</td>
           </tr>
         </tbody>
       </table>
@@ -613,6 +614,7 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
   const lockedMargins = settings.lockedPageMargins;
   const effectiveTopMargin = lockedMargins?.top ?? topMargin;
   const hasLetterheadImage = !!settings.letterhead;
+  const isLandscape = isValidElement(children) && children.type === PrintStatement;
   let driveDocType: DocType | null = null;
   let driveFileName: string | undefined;
   if (isValidElement(children)) {
@@ -634,7 +636,7 @@ export function DocumentDialog({ open, onClose, children, initialLetterhead = fa
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className={`print-dialog max-w-[220mm] max-h-[95vh] overflow-y-auto p-4 bg-neutral-100${letterhead ? " letterhead-mode" : ""}${letterhead && hasLetterheadImage ? " has-letterhead-image" : ""}`}
+        className={`print-dialog ${isLandscape ? "max-w-[310mm] w-[96vw]" : "max-w-[220mm]"} max-h-[95vh] overflow-y-auto overflow-x-hidden p-4 bg-neutral-100${letterhead ? " letterhead-mode" : ""}${letterhead && hasLetterheadImage ? " has-letterhead-image" : ""}`}
         style={{
           ["--letterhead-top" as string]: `${effectiveTopMargin}mm`,
           ["--page-left" as string]: `${settings.pageMarginLeft ?? 12}mm`,

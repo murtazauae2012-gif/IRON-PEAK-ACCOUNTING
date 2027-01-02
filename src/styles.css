@@ -1,4 +1,4 @@
-﻿@import "tailwindcss" source(none);
+@import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
@@ -205,6 +205,17 @@
   z-index: -1;
   pointer-events: none;
 }
+.print-dialog.letterhead-mode .print-sheet-landscape .letterhead-bg {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: 100%;
+  height: auto;
+  max-height: 40mm;
+  object-fit: contain;
+  object-position: top center;
+}
 
 /* Typography & Layout settings affect only item-based business documents. */
 .document-items-table {
@@ -246,7 +257,7 @@
 /* Print / PDF export: hide app UI and render only the .print-sheet (A4) */
 @media print {
   @page { size: A4; margin: 12mm 0; @bottom-right { content: "Page " counter(page) " of " counter(pages); padding-right: 12mm; font-size: 8pt; color: #64748b; } }
-  @page statement-landscape { size: A4 landscape; margin: 12mm 0; @bottom-right { content: "Page " counter(page) " of " counter(pages); padding-right: 12mm; font-size: 8pt; color: #64748b; } }
+  @page statement-landscape { size: A4 landscape; margin: 8mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); padding-right: 8mm; font-size: 8pt; color: #64748b; } }
   /* Full-bleed pages so an uploaded letterhead image can cover the whole sheet */
   @page letterhead-portrait { size: A4; margin: 0; }
   @page letterhead-landscape { size: A4 landscape; margin: 0; }
@@ -304,6 +315,10 @@
 
   .print-sheet-landscape {
     page: statement-landscape;
+    width: 297mm !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 0 4mm !important;
   }
 
   /* Uploaded letterhead: page margins move into the sheet padding so the image
@@ -323,7 +338,11 @@
     object-fit: fill;
   }
   .print-dialog.has-letterhead-image .print-sheet-landscape .letterhead-bg {
-    height: 210mm;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 40mm !important;
+    object-fit: contain !important;
+    object-position: top center !important;
   }
 
   .document-table-continuation {
